@@ -209,7 +209,7 @@ export function HealthSection({ data, updateData }: HealthSectionProps) {
       </div>
 
       {/* Observaciones Generales de Salud y Restricciones Médicas */}
-      <div className="bg-white flex flex-col border border-black avoid-break">
+      <div className="bg-white flex flex-col border-l border-r border-b border-black avoid-break">
         <div className="py-1 px-2 font-bold text-[9.5px] border-b border-black bg-brand-100/90 text-black uppercase flex items-center justify-between leading-snug">
           <span>OBSERVACIONES GENERALES DE SALUD Y RESTRICCIONES MÉDICAS:</span>
         </div>

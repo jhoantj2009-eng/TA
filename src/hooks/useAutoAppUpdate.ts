@@ -104,8 +104,39 @@ function activateWaitingWorker(worker: ServiceWorker | null | undefined) {
   worker.postMessage({ type: 'SKIP_WAITING' });
 }
 
+function shouldDisableServiceWorker(): boolean {
+  if (typeof window === 'undefined') return true;
+  if (!import.meta.env.PROD) return true;
+  const host = window.location.hostname || '';
+  if (host.startsWith('ais-dev-') || host === 'localhost' || host === '127.0.0.1') {
+    return true;
+  }
+  try {
+    if (window.self !== window.top && host.endsWith('.run.app')) {
+      return true;
+    }
+  } catch {
+    // Iframe de origen cruzado (ej. vista previa de AI Studio)
+    if (host.endsWith('.run.app')) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function registerAppServiceWorker() {
   if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
+
+  // En vista previa/desarrollo de AI Studio nunca registrar el Service Worker y limpiar cualquier registro previo
+  // para evitar interferencias con los tokens y redirecciones de autenticación de Cloud Run.
+  if (shouldDisableServiceWorker()) {
+    navigator.serviceWorker
+      .getRegistrations()
+      .then((registrations) => Promise.all(registrations.map((reg) => reg.unregister())))
+      .then(() => clearAppCaches())
+      .catch(() => undefined);
+    return;
+  }
 
   const hadControllerAtBoot = Boolean(navigator.serviceWorker.controller);
 

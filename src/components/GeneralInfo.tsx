@@ -22,7 +22,7 @@ export function GeneralInfo({ data, updateData }: GeneralInfoProps) {
 
       {/* Tabla estructurada de información general */}
       <div className="w-full overflow-x-auto">
-        <table className="w-full border-collapse border-l border-r border-b border-black text-[10px] sm:text-[10.5px] min-w-[560px] md:min-w-0" style={{ tableLayout: 'fixed' }}>
+        <table className="w-full border-collapse border-t-0 border-l border-r border-b border-black text-[10px] sm:text-[10.5px] min-w-[560px] md:min-w-0" style={{ tableLayout: 'fixed', borderSpacing: 0 }}>
           <colgroup>
             <col style={{ width: '13%' }} />
             <col style={{ width: '12%' }} />

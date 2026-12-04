@@ -1,5 +1,5 @@
 import React from 'react';
-import { Check, Plus, X } from 'lucide-react';
+import { Check, X } from 'lucide-react';
 import { PermitData } from '../types';
 
 interface AccessSystemsProps {
@@ -431,11 +431,7 @@ export function AccessSystemsSection({ data, updateData }: AccessSystemsProps) {
                     : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50 hover:border-brand-400'
                 }`}
               >
-                {isSelected ? (
-                  <Check size={15} className="shrink-0" />
-                ) : (
-                  <Plus size={15} className="shrink-0 text-slate-500" />
-                )}
+                {isSelected && <Check size={15} className="shrink-0" />}
                 <span>{sys.buttonLabel}</span>
               </button>
             );

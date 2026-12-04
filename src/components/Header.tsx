@@ -52,7 +52,7 @@ export function Header({ data, updateData, pageNum = 1, totalPages = 2, isUnifie
   return (
     <div className="mb-2.5 avoid-break">
       {/* Encabezado Institucional en Tabla Estructurada con Bordes Sólidos (sin rowSpan para evitar desfasaje en PDF) */}
-      <table className="header-official-table w-full border-collapse border-2 border-black bg-white text-[11px]">
+      <table className="header-official-table w-full border-collapse border border-black bg-white text-[11px]">
         <colgroup>
           <col style={{ width: '24%' }} />
           <col style={{ width: '50%' }} />

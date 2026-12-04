@@ -56,8 +56,13 @@ img[src^="data:image/gif;base64,R0lGODlhAQABAI"] {
 .preview-mode .print\:hidden:not(.keep-in-preview) {
   display: none !important;
 }
-.preview-mode .print\:block {
+.preview-mode .print\:block,
+.pdf-render-desktop .print\:block {
   display: block !important;
+}
+.preview-mode .print\:inline,
+.pdf-render-desktop .print\:inline {
+  display: inline !important;
 }
 .preview-mode .print\:table-cell {
   display: table-cell !important;
@@ -554,6 +559,7 @@ img[src^="data:image/gif;base64,R0lGODlhAQABAI"] {
   table {
     width: 100% !important;
     border-collapse: collapse !important;
+    border-spacing: 0 !important;
     table-layout: fixed !important;
   }
 
@@ -565,8 +571,34 @@ img[src^="data:image/gif;base64,R0lGODlhAQABAI"] {
     overflow: visible !important;
   }
 
+  .pdf-page * {
+    box-shadow: none !important;
+    outline: none !important;
+  }
+
   .border, .border-t, .border-b, .border-l, .border-r, .border-2 {
     border-color: #000000 !important;
+  }
+
+  .border-2 {
+    border-width: 1px !important;
+  }
+
+  .ppe-tools-table {
+    border: 0 !important;
+  }
+
+  .ppe-tools-table th,
+  .ppe-tools-table td {
+    border-top: 0 !important;
+    border-left: 0 !important;
+    border-right: 0 !important;
+    border-bottom: 1px solid #000000 !important;
+  }
+
+  .ppe-tools-table th:first-child,
+  .ppe-tools-table td:first-child {
+    border-right: 1px solid #000000 !important;
   }
 
   input, textarea, select {
@@ -607,11 +639,68 @@ img[src^="data:image/gif;base64,R0lGODlhAQABAI"] {
   box-sizing: border-box !important;
 }
 
+/* Eliminar sombras y anillos (ring) que simulan bordes dobles o irregulares en el PDF */
+.pdf-render-desktop .pdf-page *,
+.preview-mode .pdf-page * {
+  box-shadow: none !important;
+  outline: none !important;
+}
+
+/* Unificar grosor de bordes estructurales (1px sólido #000000) y evitar bordes colapsados irregulares */
 .pdf-render-desktop table,
-.pdf-render-desktop th,
-.pdf-render-desktop td {
-  border: 1px solid #000000 !important;
+.preview-mode .pdf-page table {
   border-collapse: collapse !important;
+  border-spacing: 0 !important;
+}
+
+.pdf-render-desktop .border-2,
+.preview-mode .pdf-page .border-2 {
+  border-width: 1px !important;
+}
+
+.pdf-render-desktop .border-t-2,
+.preview-mode .pdf-page .border-t-2 {
+  border-top-width: 1px !important;
+}
+
+.pdf-render-desktop .border-b-2,
+.preview-mode .pdf-page .border-b-2 {
+  border-bottom-width: 1px !important;
+}
+
+.pdf-render-desktop .border-l-2,
+.preview-mode .pdf-page .border-l-2 {
+  border-left-width: 1px !important;
+}
+
+.pdf-render-desktop .border-r-2,
+.preview-mode .pdf-page .border-r-2 {
+  border-right-width: 1px !important;
+}
+
+/* Sub-tabla de Herramientas dentro de Sección IV: sin bordes externos duplicados contra la columna padre ni la fila superior */
+.pdf-render-desktop .ppe-tools-table,
+.preview-mode .ppe-tools-table {
+  border: 0 !important;
+  border-collapse: collapse !important;
+  border-spacing: 0 !important;
+}
+
+.pdf-render-desktop .ppe-tools-table th,
+.pdf-render-desktop .ppe-tools-table td,
+.preview-mode .ppe-tools-table th,
+.preview-mode .ppe-tools-table td {
+  border-top: 0 !important;
+  border-left: 0 !important;
+  border-right: 0 !important;
+  border-bottom: 1px solid #000000 !important;
+}
+
+.pdf-render-desktop .ppe-tools-table th:first-child,
+.pdf-render-desktop .ppe-tools-table td:first-child,
+.preview-mode .ppe-tools-table th:first-child,
+.preview-mode .ppe-tools-table td:first-child {
+  border-right: 1px solid #000000 !important;
 }
 
 .pdf-render-desktop th,

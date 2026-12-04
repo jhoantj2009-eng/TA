@@ -39,7 +39,7 @@ export function AuthModal() {
         </div>
 
         <div className="p-5 sm:p-6 overflow-y-auto max-h-[82vh]">
-          <FirebaseLoginForm onSuccess={closeAuthModal} />
+          <FirebaseLoginForm onSuccess={closeAuthModal} showRegisterOption={false} />
         </div>
       </div>
     </div>

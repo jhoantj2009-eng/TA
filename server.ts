@@ -234,7 +234,7 @@ async function startServer() {
       let response;
       let retries = 5;
       let delay = 2000;
-      let currentModel = 'gemini-3.8-flash';
+      let currentModel = 'gemini-2.5-flash';
       
       while (retries > 0) {
         try {
@@ -270,9 +270,9 @@ async function startServer() {
         } catch (error: any) {
           retries--;
           
-          // If we fail a few times with 3.8-flash, try switching to 3.1-flash-lite
+          // If we fail a few times with 2.5-flash, try switching to 2.5-flash-lite
           if (retries === 2) {
-             currentModel = 'gemini-3.1-flash-lite';
+             currentModel = 'gemini-2.5-flash-lite';
           }
           
           if (retries === 0) throw error;
@@ -329,7 +329,9 @@ async function startServer() {
           return res.send(decodePngDataUrl(customIcons.iconMaskable512));
         }
         if (req.path.endsWith('/manifest.webmanifest')) {
-          const baseManifestPath = path.join(process.cwd(), 'public', 'manifest.webmanifest');
+          const publicManifestPath = path.join(process.cwd(), 'public', 'manifest.webmanifest');
+          const distManifestPath = path.join(process.cwd(), 'dist', 'manifest.webmanifest');
+          const baseManifestPath = fs.existsSync(publicManifestPath) ? publicManifestPath : distManifestPath;
           if (fs.existsSync(baseManifestPath)) {
             try {
               const manifestObj = JSON.parse(fs.readFileSync(baseManifestPath, 'utf-8'));
@@ -361,6 +363,21 @@ async function startServer() {
       res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
       res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
       res.setHeader('Service-Worker-Allowed', swScope);
+
+      const reqHost = (req.hostname || req.headers.host || '').toLowerCase();
+      if (process.env.NODE_ENV !== 'production' || reqHost.startsWith('ais-dev-')) {
+        return res.send(
+          `// Auto-desregistro en entorno de desarrollo / vista previa AI Studio para evitar ERR_FAILED en redirecciones\n` +
+          `self.addEventListener('install', () => { self.skipWaiting(); });\n` +
+          `self.addEventListener('activate', (event) => {\n` +
+          `  event.waitUntil((async () => {\n` +
+          `    const keys = await caches.keys();\n` +
+          `    await Promise.all(keys.filter((k) => k.startsWith('permiso-alturas-') && k !== 'permiso-alturas-dynamic-icons').map((k) => caches.delete(k)));\n` +
+          `    await self.registration.unregister().catch(() => undefined);\n` +
+          `  })());\n` +
+          `});\n`
+        );
+      }
     } else if (req.path.endsWith('/version.json')) {
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
       res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');

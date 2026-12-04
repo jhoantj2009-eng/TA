@@ -193,9 +193,21 @@ export function WorkersSection({ data, updateData }: WorkersSectionProps) {
     setActiveHelperModal(false);
   };
 
-  // Garantizamos exactamente 6 filas fijas para distribución uniforme y cumplimiento estricto
-  const fixedRowCount = Math.max(6, data.workers.length);
-  const rows = Array.from({ length: fixedRowCount }, (_, i) => data.workers[i] || null);
+  const isWorkerRegistered = (worker: WorkerInfo | null): boolean => {
+    if (!worker) return false;
+    return Boolean(
+      worker.name?.trim() ||
+      worker.docNumber?.trim() ||
+      worker.signature?.trim()
+    );
+  };
+
+  // En edición mostramos al menos 6 filas; en vista previa, impresión y PDF solo aparecerán los trabajadores registrados
+  const workersList = Array.isArray(data.workers) ? data.workers : [];
+  const fixedRowCount = Math.max(6, workersList.length);
+  const rows = Array.from({ length: fixedRowCount }, (_, i) => workersList[i] || null);
+  const hasRegisteredWorkers = workersList.some(isWorkerRegistered);
+  let registeredCounter = 0;
 
   return (
     <div className="mb-2 bg-white shadow-2xs">
@@ -431,10 +443,19 @@ export function WorkersSection({ data, updateData }: WorkersSectionProps) {
           </thead>
           <tbody className="text-[10px]">
             {rows.map((worker, index) => {
+              const registered = isWorkerRegistered(worker);
+              const registeredOrdinal = registered ? ++registeredCounter : 0;
+              const hideInReport = hasRegisteredWorkers ? !registered : index > 0;
+
               if (!worker) {
-                // Fila vacía para mantener exactamente la cuadrícula de 6 filas
+                // Fila vacía de apoyo en edición; oculta en vista previa, impresión y PDF
                 return (
-                  <tr key={`empty-w-${index}`} className="min-h-[30px]" style={{ height: '30px' }}>
+                  <tr
+                    key={`empty-w-${index}`}
+                    data-worker-empty={hideInReport ? 'true' : undefined}
+                    className={`min-h-[30px] ${hideInReport ? 'print:hidden' : ''}`}
+                    style={{ height: '30px' }}
+                  >
                     <td className="border-b border-l border-r border-black p-1 text-center font-bold bg-slate-50 text-slate-400 align-middle">{index + 1}</td>
                     <td className="border-b border-r border-black p-1 text-slate-300">&nbsp;</td>
                     <td className="border-b border-r border-black p-1 text-center text-slate-300">&nbsp;</td>
@@ -449,9 +470,20 @@ export function WorkersSection({ data, updateData }: WorkersSectionProps) {
               }
 
               return (
-                <tr key={worker.id} className="min-h-[30px] hover:bg-slate-50/70 transition-colors">
+                <tr
+                  key={worker.id}
+                  data-worker-empty={hideInReport ? 'true' : undefined}
+                  className={`min-h-[30px] hover:bg-slate-50/70 transition-colors ${hideInReport ? 'print:hidden' : ''}`}
+                >
                   <td className="border-b border-l border-r border-black p-1 text-center font-bold bg-slate-50 text-black align-middle">
-                    {index + 1}
+                    {registered ? (
+                      <>
+                        <span className="print:hidden">{index + 1}</span>
+                        <span className="hidden print:inline">{registeredOrdinal}</span>
+                      </>
+                    ) : (
+                      index + 1
+                    )}
                   </td>
                   <td
                     className="border-b border-r border-black px-2 py-1 text-center align-middle cursor-pointer"
@@ -590,8 +622,8 @@ export function WorkersSection({ data, updateData }: WorkersSectionProps) {
         </div>
       </div>
 
-      {/* Ayudante de Seguridad (Tabla estructurada con Bordes 100% Cerrados) */}
-      <div className="bg-white flex flex-col sm:flex-row print:flex-row text-[9.5px] sm:text-[10px] items-stretch border border-black avoid-break">
+      {/* Ayudante de Seguridad (Tabla estructurada con Bordes 100% Cerrados sin doble línea superior) */}
+      <div className="bg-white flex flex-col sm:flex-row print:flex-row text-[9.5px] sm:text-[10px] items-stretch border-l border-r border-b border-black avoid-break">
         <div className="flex border-b sm:border-b-0 print:border-b-0 border-r-0 sm:border-r print:border-r border-black">
           <div className="w-36 sm:w-32 px-1.5 py-1 font-bold border-r border-black bg-brand-100/90 text-black uppercase flex items-center justify-center text-center shrink-0 leading-snug">
             Ayudante de Seguridad

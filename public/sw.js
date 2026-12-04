@@ -5,7 +5,11 @@ const FONTS_CACHE = `permiso-alturas-fonts-${CACHE_VERSION}`;
 const DYNAMIC_ICON_CACHE = 'permiso-alturas-dynamic-icons';
 const ACTIVE_CACHES = [SHELL_CACHE, ASSETS_CACHE, FONTS_CACHE, DYNAMIC_ICON_CACHE];
 
-const NETWORK_TIMEOUT_MS = 4000;
+const NETWORK_TIMEOUT_MS = 10000;
+const IS_DEV_PREVIEW_HOST =
+  self.location.hostname.startsWith('ais-dev-') ||
+  self.location.hostname === 'localhost' ||
+  self.location.hostname === '127.0.0.1';
 
 // Resuelve automáticamente la ruta base donde vive sw.js (ej. "/TA/" en GitHub Pages o "/" en raíz)
 const BASE_PATH = new URL('./', self.location.href).pathname;
@@ -32,6 +36,7 @@ function isCacheableResponse(response) {
     response &&
     response.ok &&
     response.status === 200 &&
+    !response.redirected &&
     (response.type === 'basic' || response.type === 'cors')
   );
 }
@@ -90,6 +95,11 @@ async function fetchWithTimeout(request, timeoutMs) {
 }
 
 self.addEventListener('install', (event) => {
+  if (IS_DEV_PREVIEW_HOST) {
+    event.waitUntil(self.skipWaiting());
+    return;
+  }
+
   event.waitUntil(
     (async () => {
       const shellCache = await caches.open(SHELL_CACHE);
@@ -135,6 +145,21 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
+  if (IS_DEV_PREVIEW_HOST) {
+    event.waitUntil(
+      (async () => {
+        const cacheNames = await caches.keys();
+        await Promise.all(
+          cacheNames
+            .filter((name) => name.startsWith('permiso-alturas-') && name !== DYNAMIC_ICON_CACHE)
+            .map((name) => caches.delete(name))
+        );
+        await self.registration.unregister().catch(() => undefined);
+      })()
+    );
+    return;
+  }
+
   event.waitUntil(
     caches
       .keys()
@@ -203,11 +228,14 @@ async function handleNavigationRequest(request, url) {
   const indexUrl = withBase('index.html');
 
   try {
-    const freshRequest = new Request(request.url, {
-      cache: 'no-cache',
-      credentials: 'same-origin',
-    });
-    const networkResponse = await fetchWithTimeout(freshRequest, NETWORK_TIMEOUT_MS);
+    // Usar el Request de navegación original para preservar mode: 'navigate', cookies y redirecciones nativas
+    const networkResponse = await fetchWithTimeout(request, NETWORK_TIMEOUT_MS);
+
+    // Permitir redirecciones nativas del navegador (ej. autenticación Cloud Run / AI Studio) sin provocar ERR_FAILED
+    if (networkResponse.type === 'opaqueredirect' || (networkResponse.status >= 300 && networkResponse.status < 400)) {
+      return networkResponse;
+    }
+
     if (isCacheableResponse(networkResponse)) {
       await shellCache.put(request, networkResponse.clone()).catch(() => undefined);
       if (url.pathname === BASE_PATH || url.pathname === indexUrl) {
@@ -218,6 +246,13 @@ async function handleNavigationRequest(request, url) {
     }
     if (networkResponse.status >= 400) {
       throw new Error(`HTTP ${networkResponse.status}`);
+    }
+    if (networkResponse.redirected) {
+      return new Response(networkResponse.body, {
+        status: networkResponse.status,
+        statusText: networkResponse.statusText,
+        headers: networkResponse.headers,
+      });
     }
     return networkResponse;
   } catch {
@@ -287,6 +322,10 @@ async function handleStaleWhileRevalidate(event, request) {
 }
 
 self.addEventListener('fetch', (event) => {
+  if (IS_DEV_PREVIEW_HOST) {
+    return;
+  }
+
   const { request } = event;
 
   if (request.method !== 'GET') {
@@ -306,9 +345,11 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Nunca interceptar otros orígenes (Firebase Auth/Firestore, etc.), rutas /api/, sw.js ni version.json
+  // Nunca interceptar otros orígenes (Firebase Auth/Firestore, etc.), handshakes de autenticación, rutas /api/, sw.js ni version.json
   if (
     url.origin !== self.location.origin ||
+    url.searchParams.has('__aistudio_auth_token') ||
+    url.pathname.startsWith('/__/') ||
     url.pathname.startsWith('/api/') ||
     url.pathname.endsWith('/sw.js') ||
     url.pathname.endsWith('/version.json') ||
@@ -328,12 +369,7 @@ self.addEventListener('fetch', (event) => {
   }
 
   // 1. Navegación HTML SPA bajo BASE_PATH: Network First con respaldo al App Shell
-  if (
-    request.mode === 'navigate' ||
-    request.destination === 'document' ||
-    url.pathname === BASE_PATH ||
-    url.pathname === withBase('index.html')
-  ) {
+  if (request.mode === 'navigate') {
     event.respondWith(handleNavigationRequest(request, url));
     return;
   }

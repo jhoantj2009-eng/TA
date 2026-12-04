@@ -380,6 +380,10 @@ export async function syncDynamicPwaIcons(
 
   // Si coincide exactamente con el logo predeterminado original, usar los iconos estáticos compilados
   if (trimmed === DEFAULT_INVEASAS_LOGO && !options.force) {
+    if (lastAppliedVersion === null && !options.syncServer) {
+      lastAppliedVersion = 'default';
+      return null;
+    }
     if (lastAppliedVersion !== 'default') {
       await resetDynamicPwaIcons({ syncServer: options.syncServer });
     }
@@ -491,12 +495,16 @@ export function initDynamicPwaIconsFromStorage(): void {
   void fetchServerHeaderConfig()
     .then((serverConfig) => {
       if (!serverConfig) return;
-      if (serverConfig.logo && serverConfig.logo !== DEFAULT_INVEASAS_LOGO) {
+      const localStored = getActiveCompanyLogoFromStorage();
+      const localHasCustom = Boolean(localStored.logo && localStored.logo !== DEFAULT_INVEASAS_LOGO);
+      const serverHasCustom = Boolean(serverConfig.logo && serverConfig.logo !== DEFAULT_INVEASAS_LOGO);
+
+      if (serverHasCustom && serverConfig.logo) {
         void syncDynamicPwaIcons(serverConfig.logo, { force: true });
-      } else {
+      } else if (!localHasCustom) {
         notifyCompanyLogoUpdated({
           logo: serverConfig.logo !== undefined ? serverConfig.logo : DEFAULT_INVEASAS_LOGO,
-          companyName: serverConfig.companyName,
+          companyName: serverConfig.companyName || localStored.companyName,
         });
       }
     })

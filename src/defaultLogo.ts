@@ -31,14 +31,32 @@ export async function fetchServerHeaderConfig(): Promise<{ logo?: string; code?:
   if (typeof window === "undefined") return null;
   try {
     const res = await fetch("/api/header-config");
-    if (res.ok) {
+    const contentType = res.headers.get("content-type") || "";
+    if (res.ok && contentType.includes("application/json")) {
       const data = await res.json();
-      if (data.logo !== undefined) localStorage.setItem("sst_company_logo", data.logo);
-      if (data.code !== undefined) localStorage.setItem("sst_doc_code", data.code);
-      if (data.version !== undefined) localStorage.setItem("sst_doc_version", data.version);
-      if (data.validity !== undefined) localStorage.setItem("sst_doc_validity", data.validity);
-      if (data.companyName !== undefined) localStorage.setItem("sst_company_name", data.companyName);
-      if (data.companyNit !== undefined) localStorage.setItem("sst_company_nit", data.companyNit);
+      const existingLocalLogo = localStorage.getItem("sst_company_logo");
+      const hasCustomLocalLogo = Boolean(existingLocalLogo && existingLocalLogo !== DEFAULT_INVEASAS_LOGO);
+      const serverHasCustomLogo = Boolean(data.logo && data.logo !== DEFAULT_INVEASAS_LOGO);
+
+      // No sobrescribir un logo corporativo personalizado guardado localmente con el logo predeterminado del servidor
+      if (data.logo !== undefined && (serverHasCustomLogo || !hasCustomLocalLogo)) {
+        localStorage.setItem("sst_company_logo", data.logo);
+      }
+      if (data.code !== undefined && (serverHasCustomLogo || !localStorage.getItem("sst_doc_code"))) {
+        localStorage.setItem("sst_doc_code", data.code);
+      }
+      if (data.version !== undefined && (serverHasCustomLogo || !localStorage.getItem("sst_doc_version"))) {
+        localStorage.setItem("sst_doc_version", data.version);
+      }
+      if (data.validity !== undefined && (serverHasCustomLogo || !localStorage.getItem("sst_doc_validity"))) {
+        localStorage.setItem("sst_doc_validity", data.validity);
+      }
+      if (data.companyName !== undefined && (serverHasCustomLogo || !localStorage.getItem("sst_company_name"))) {
+        localStorage.setItem("sst_company_name", data.companyName);
+      }
+      if (data.companyNit !== undefined && (serverHasCustomLogo || !localStorage.getItem("sst_company_nit"))) {
+        localStorage.setItem("sst_company_nit", data.companyNit);
+      }
       return data;
     }
   } catch (err) {
@@ -63,11 +81,12 @@ export async function saveStoredHeaderConfig(config: { logo?: string; code?: str
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(config)
     });
-    if (res.ok) {
+    const contentType = res.headers.get("content-type") || "";
+    if (res.ok && contentType.includes("application/json")) {
       return await res.json();
     }
   } catch (err) {
-    console.error("Error saving header config to localStorage or server", err);
+    console.warn("Could not sync header config with server, kept in localStorage", err);
   }
   return null;
 }

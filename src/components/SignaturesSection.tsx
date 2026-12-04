@@ -1005,7 +1005,7 @@ export function SignaturesSection({
         {/* Columna 3: Coordinador de Trabajo en Alturas (SST) */}
         <div
           className={`flex flex-col bg-white cursor-pointer hover:bg-slate-50/80 transition-colors ${
-            !validation.sstValid ? 'ring-1 ring-red-300 bg-red-50/20' : ''
+            !validation.sstValid ? 'ring-1 ring-red-300 bg-red-50/20 print:ring-0 print:bg-white' : ''
           }`}
           onClick={() => openModal('coordinator')}
           title="Click para firmar o editar"

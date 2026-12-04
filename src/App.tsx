@@ -33,21 +33,50 @@ import {
 import { normalizeUploadedLogo } from './utils/logoImage';
 import { buildDuplicatedPermitData, getNextPermitNumber } from './services/firestoreStorage';
 
+const MAX_PDF_ASSET_CACHE_SIZE = 40;
+const logoRasterCache = new Map<string, { dataUrl: string; width: number; height: number }>();
+const signatureCropCache = new Map<string, string>();
+
+function setBoundedCache<K, V>(cache: Map<K, V>, key: K, value: V): void {
+  if (cache.size >= MAX_PDF_ASSET_CACHE_SIZE) {
+    const firstKey = cache.keys().next().value;
+    if (firstKey !== undefined) cache.delete(firstKey);
+  }
+  cache.set(key, value);
+}
+
+function waitForNextFrame(): Promise<void> {
+  return new Promise((resolve) => {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => resolve());
+    });
+  });
+}
+
 function isCanvasBlank(canvas: HTMLCanvasElement): boolean {
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return true;
+  if (!canvas.width || !canvas.height) return true;
   try {
-    const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    // Muestrear sobre un lienzo reducido (120x160) evita leer decenas de MB de píxeles en CPU
+    const probeW = Math.min(120, canvas.width);
+    const probeH = Math.min(160, canvas.height);
+    const probe = document.createElement('canvas');
+    probe.width = probeW;
+    probe.height = probeH;
+    const pCtx = probe.getContext('2d', { willReadFrequently: true });
+    if (!pCtx) return false;
+    pCtx.fillStyle = '#ffffff';
+    pCtx.fillRect(0, 0, probeW, probeH);
+    pCtx.drawImage(canvas, 0, 0, probeW, probeH);
+    const { data } = pCtx.getImageData(0, 0, probeW, probeH);
     let nonWhiteCount = 0;
-    // Check every 16th pixel (64 bytes in RGBA buffer) for fast detection
-    for (let i = 0; i < data.length; i += 64) {
+    for (let i = 0; i < data.length; i += 16) {
       const r = data[i];
       const g = data[i + 1];
       const b = data[i + 2];
       const a = data[i + 3];
       if (a > 30 && (r < 245 || g < 245 || b < 245)) {
         nonWhiteCount++;
-        if (nonWhiteCount > 20) return false;
+        if (nonWhiteCount > 12) return false;
       }
     }
     return true;
@@ -56,30 +85,52 @@ function isCanvasBlank(canvas: HTMLCanvasElement): boolean {
   }
 }
 
+interface ControlSnapshot {
+  el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+  isTextarea: boolean;
+  valueText: string;
+  cls: string;
+  width: number;
+  height: number;
+  flexGrow: string;
+  fontFamily: string;
+  fontSize: string;
+  fontWeight: string;
+  color: string;
+  letterSpacing: string;
+  textTransform: string;
+  textAlign: string;
+  paddingTop: string;
+  paddingRight: string;
+  paddingBottom: string;
+  paddingLeft: string;
+}
+
 function replaceCloneFormControlsWithStaticText(clone: HTMLElement): void {
   const controls = Array.from(
     clone.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('input, textarea, select')
   );
 
-  controls.forEach((el) => {
+  // Fase 1: Lecturas agrupadas (evita forced synchronous reflow por cada control)
+  const snapshots: ControlSnapshot[] = [];
+  for (const el of controls) {
     if (el instanceof HTMLInputElement) {
       const t = (el.type || 'text').toLowerCase();
       if (['checkbox', 'radio', 'file', 'hidden', 'button', 'submit', 'reset'].includes(t)) {
-        return;
+        continue;
       }
     }
 
     const computed = window.getComputedStyle(el);
     if (computed.display === 'none' || el.getClientRects().length === 0) {
-      return;
+      continue;
     }
 
     const rect = el.getBoundingClientRect();
     if (rect.width === 0 && rect.height === 0) {
-      return;
+      continue;
     }
 
-    const isTextarea = el instanceof HTMLTextAreaElement;
     let valueText = '';
     if (el instanceof HTMLSelectElement) {
       const selectedOpt = el.options[el.selectedIndex];
@@ -88,49 +139,71 @@ function replaceCloneFormControlsWithStaticText(clone: HTMLElement): void {
       valueText = el.value || '';
     }
 
-    const cls = typeof el.className === 'string' ? el.className : '';
-    const hasFluidWidth = /\bw-full\b/.test(cls) || /\bflex-1\b/.test(cls);
-    const hasFixedWidth = !hasFluidWidth && /\bw-(?:\d+|\[[^\]]+\])\b/.test(cls);
+    snapshots.push({
+      el,
+      isTextarea: el instanceof HTMLTextAreaElement,
+      valueText,
+      cls: typeof el.className === 'string' ? el.className : '',
+      width: rect.width,
+      height: rect.height,
+      flexGrow: computed.flexGrow,
+      fontFamily: computed.fontFamily,
+      fontSize: computed.fontSize,
+      fontWeight: computed.fontWeight,
+      color: computed.color,
+      letterSpacing: computed.letterSpacing,
+      textTransform: computed.textTransform,
+      textAlign: computed.textAlign,
+      paddingTop: computed.paddingTop,
+      paddingRight: computed.paddingRight,
+      paddingBottom: computed.paddingBottom,
+      paddingLeft: computed.paddingLeft,
+    });
+  }
+
+  // Fase 2: Escrituras agrupadas en el DOM
+  for (const snap of snapshots) {
+    const hasFluidWidth = /\bw-full\b/.test(snap.cls) || /\bflex-1\b/.test(snap.cls);
+    const hasFixedWidth = !hasFluidWidth && /\bw-(?:\d+|\[[^\]]+\])\b/.test(snap.cls);
 
     const div = document.createElement('div');
-    div.className = cls;
+    div.className = snap.cls;
     div.style.boxSizing = 'border-box';
 
     if (hasFixedWidth) {
-      div.style.width = `${rect.width}px`;
+      div.style.width = `${snap.width}px`;
       div.style.flexShrink = '0';
     } else {
       div.style.width = '100%';
       div.style.minWidth = '0';
       div.style.maxWidth = '100%';
-      if (/\bflex-1\b/.test(cls) || computed.flexGrow !== '0') {
+      if (/\bflex-1\b/.test(snap.cls) || snap.flexGrow !== '0') {
         div.style.flex = '1 1 0%';
       }
     }
 
-    if (isTextarea) {
-      div.style.minHeight = `${rect.height}px`;
+    if (snap.isTextarea) {
+      div.style.minHeight = `${snap.height}px`;
     } else {
-      div.style.height = `${rect.height}px`;
+      div.style.height = `${snap.height}px`;
     }
 
-    div.style.fontFamily = computed.fontFamily;
-    div.style.fontSize = computed.fontSize;
-    div.style.fontWeight = computed.fontWeight;
-    div.style.color = computed.color;
-    div.style.letterSpacing = computed.letterSpacing;
-    div.style.textTransform = computed.textTransform;
-    div.style.textAlign = computed.textAlign;
-    div.style.paddingTop = computed.paddingTop;
-    div.style.paddingRight = computed.paddingRight;
-    div.style.paddingBottom = computed.paddingBottom;
-    div.style.paddingLeft = computed.paddingLeft;
+    div.style.fontFamily = snap.fontFamily;
+    div.style.fontSize = snap.fontSize;
+    div.style.fontWeight = snap.fontWeight;
+    div.style.color = snap.color;
+    div.style.letterSpacing = snap.letterSpacing;
+    div.style.textTransform = snap.textTransform;
+    div.style.textAlign = snap.textAlign;
+    div.style.paddingTop = snap.paddingTop;
+    div.style.paddingRight = snap.paddingRight;
+    div.style.paddingBottom = snap.paddingBottom;
+    div.style.paddingLeft = snap.paddingLeft;
 
-    const align = computed.textAlign;
     let justifyContent = 'flex-start';
-    if (align === 'center') {
+    if (snap.textAlign === 'center') {
       justifyContent = 'center';
-    } else if (align === 'right' || align === 'end') {
+    } else if (snap.textAlign === 'right' || snap.textAlign === 'end') {
       justifyContent = 'flex-end';
     }
 
@@ -141,12 +214,12 @@ function replaceCloneFormControlsWithStaticText(clone: HTMLElement): void {
     div.style.border = 'none';
     div.style.background = 'transparent';
     div.style.overflow = 'visible';
-    div.style.whiteSpace = isTextarea ? 'pre-wrap' : 'normal';
+    div.style.whiteSpace = snap.isTextarea ? 'pre-wrap' : 'normal';
     div.style.overflowWrap = 'break-word';
 
-    div.textContent = valueText;
-    el.replaceWith(div);
-  });
+    div.textContent = snap.valueText;
+    snap.el.replaceWith(div);
+  }
 }
 
 function clampOverflowingPageElements(pageElements: HTMLElement[], maxWidthPx: number): void {
@@ -155,48 +228,55 @@ function clampOverflowingPageElements(pageElements: HTMLElement[], maxWidthPx: n
     if (pageEl.scrollWidth <= maxWidthPx) return;
 
     const pageRect = pageEl.getBoundingClientRect();
+    const pageInnerLimit = pageEl.clientWidth - 36;
+    const pageRightLimit = pageRect.right - 18;
     const candidates = Array.from(
-      pageEl.querySelectorAll<HTMLElement>('table, .overflow-x-auto, .pdf-page > *, div')
+      pageEl.querySelectorAll<HTMLElement>('table, .overflow-x-auto, .pdf-page > *')
     );
 
-    candidates.forEach((el) => {
+    // Lectura en lote antes de aplicar estilos
+    const toClamp = candidates.filter((el) => {
       const rect = el.getBoundingClientRect();
-      if (rect.width > pageEl.clientWidth - 36 || rect.right > pageRect.right - 18 || el.scrollWidth > el.clientWidth) {
-        el.style.maxWidth = '100%';
-        el.style.minWidth = '0';
-        el.style.boxSizing = 'border-box';
-        if (el.tagName === 'TABLE') {
-          el.style.width = '100%';
-          el.style.tableLayout = 'fixed';
-        }
+      return rect.width > pageInnerLimit || rect.right > pageRightLimit || el.scrollWidth > el.clientWidth;
+    });
+
+    toClamp.forEach((el) => {
+      el.style.maxWidth = '100%';
+      el.style.minWidth = '0';
+      el.style.boxSizing = 'border-box';
+      if (el.tagName === 'TABLE') {
+        el.style.width = '100%';
+        el.style.tableLayout = 'fixed';
       }
     });
   });
 }
 
-async function waitForImageReady(img: HTMLImageElement, timeoutMs = 4000): Promise<void> {
-  if (!img.complete || img.naturalWidth === 0) {
-    await new Promise<void>((resolve) => {
-      let settled = false;
-      const done = () => {
-        if (settled) return;
-        settled = true;
-        resolve();
-      };
-      img.addEventListener('load', done, { once: true });
-      img.addEventListener('error', done, { once: true });
-      window.setTimeout(done, timeoutMs);
-      if (img.complete && img.naturalWidth > 0) {
-        done();
-      }
-    });
+async function waitForImageReady(img: HTMLImageElement, timeoutMs = 3000): Promise<void> {
+  if (img.complete && img.naturalWidth > 0) {
+    return;
   }
+
+  await new Promise<void>((resolve) => {
+    let settled = false;
+    const done = () => {
+      if (settled) return;
+      settled = true;
+      resolve();
+    };
+    img.addEventListener('load', done, { once: true });
+    img.addEventListener('error', done, { once: true });
+    window.setTimeout(done, timeoutMs);
+    if (img.complete && img.naturalWidth > 0) {
+      done();
+    }
+  });
 
   if (typeof img.decode === 'function') {
     try {
       await Promise.race([
         img.decode(),
-        new Promise<void>((resolve) => window.setTimeout(resolve, 1500)),
+        new Promise<void>((resolve) => window.setTimeout(resolve, 1000)),
       ]);
     } catch {
       // Algunos navegadores lanzan error en decode() para ciertos data URLs ya cargados
@@ -204,16 +284,57 @@ async function waitForImageReady(img: HTMLImageElement, timeoutMs = 4000): Promi
   }
 }
 
+function applyFixedLogoStyles(img: HTMLImageElement, finalW: number, finalH: number): void {
+  img.width = finalW;
+  img.height = finalH;
+  img.style.setProperty('width', `${finalW}px`, 'important');
+  img.style.setProperty('height', `${finalH}px`, 'important');
+  img.style.setProperty('max-width', '100%', 'important');
+  img.style.setProperty('max-height', 'none', 'important');
+  img.style.setProperty('object-fit', 'contain', 'important');
+  img.style.setProperty('display', 'block', 'important');
+  img.style.setProperty('margin', '0 auto', 'important');
+  img.style.setProperty('opacity', '1', 'important');
+  img.style.setProperty('visibility', 'visible', 'important');
+}
+
 async function normalizeCloneLogosForPdf(clone: HTMLElement, fallbackLogoSrc: string): Promise<void> {
   const logoImgs = Array.from(
     clone.querySelectorAll<HTMLImageElement>('img[data-pdf-logo="true"], img[alt="Logo Empresa"]')
   );
+  if (logoImgs.length === 0) return;
+
+  // Leer anchos de celdas en lote para evitar reflows intercalados
+  const cellWidths = logoImgs.map((img) => {
+    const cellEl = img.closest('td');
+    return cellEl ? cellEl.getBoundingClientRect().width : 0;
+  });
 
   await Promise.all(
-    logoImgs.map(async (img) => {
+    logoImgs.map(async (img, idx) => {
       img.setAttribute('data-pdf-logo', 'true');
       img.loading = 'eager';
       img.decoding = 'sync';
+
+      const isContinuityLogo = img.className.includes('max-h-16');
+      const maxDisplayH = isContinuityLogo ? 64 : 80;
+      const cellWidth = cellWidths[idx];
+      const maxDisplayW = Math.round(
+        cellWidth > 40 ? Math.max(80, cellWidth - 18) : (isContinuityLogo ? 156 : 206)
+      );
+
+      const originalSrc = img.getAttribute('src') || img.src || fallbackLogoSrc || '';
+      const cacheKey = `${originalSrc}|${maxDisplayW}x${maxDisplayH}`;
+      const cached = originalSrc ? logoRasterCache.get(cacheKey) : undefined;
+
+      if (cached) {
+        if (img.src !== cached.dataUrl) {
+          img.src = cached.dataUrl;
+          await waitForImageReady(img, 1500);
+        }
+        applyFixedLogoStyles(img, cached.width, cached.height);
+        return;
+      }
 
       await waitForImageReady(img);
 
@@ -224,12 +345,6 @@ async function normalizeCloneLogosForPdf(clone: HTMLElement, fallbackLogoSrc: st
 
       if (!img.naturalWidth || !img.naturalHeight) return;
 
-      const isContinuityLogo = img.className.includes('max-h-16');
-      const maxDisplayH = isContinuityLogo ? 64 : 80;
-      const cellEl = img.closest('td');
-      const cellWidth = cellEl ? cellEl.getBoundingClientRect().width : 0;
-      const maxDisplayW = cellWidth > 40 ? Math.max(80, cellWidth - 18) : (isContinuityLogo ? 156 : 206);
-
       const naturalRatio = img.naturalWidth / img.naturalHeight;
       let displayW = maxDisplayW;
       let displayH = displayW / naturalRatio;
@@ -238,38 +353,109 @@ async function normalizeCloneLogosForPdf(clone: HTMLElement, fallbackLogoSrc: st
         displayW = displayH * naturalRatio;
       }
 
-      // Rasterizar a un PNG limpio y compacto en memoria (corrige EXIF móvil, perfiles ICC y tamaños gigantes)
+      const finalW = Math.max(1, Math.round(displayW));
+      const finalH = Math.max(1, Math.round(displayH));
+
+      // Rasterizar a un PNG limpio a 2x y cachearlo para reutilizar entre páginas y descargas
       try {
-        const rasterScale = 3;
+        const rasterScale = 2;
         const offscreen = document.createElement('canvas');
-        offscreen.width = Math.max(1, Math.round(displayW * rasterScale));
-        offscreen.height = Math.max(1, Math.round(displayH * rasterScale));
+        offscreen.width = Math.max(1, Math.round(finalW * rasterScale));
+        offscreen.height = Math.max(1, Math.round(finalH * rasterScale));
         const offCtx = offscreen.getContext('2d');
         if (offCtx) {
           offCtx.imageSmoothingEnabled = true;
           offCtx.imageSmoothingQuality = 'high';
           offCtx.drawImage(img, 0, 0, offscreen.width, offscreen.height);
           const cleanPngUrl = offscreen.toDataURL('image/png');
+          if (originalSrc) {
+            setBoundedCache(logoRasterCache, cacheKey, {
+              dataUrl: cleanPngUrl,
+              width: finalW,
+              height: finalH,
+            });
+          }
           img.src = cleanPngUrl;
-          await waitForImageReady(img);
+          await waitForImageReady(img, 1500);
         }
       } catch {
         // Si el origen del logo restringe lectura de canvas, conservar src original con dimensiones explícitas
       }
 
-      const finalW = Math.max(1, Math.round(displayW));
-      const finalH = Math.max(1, Math.round(displayH));
-      img.width = finalW;
-      img.height = finalH;
-      img.style.setProperty('width', `${finalW}px`, 'important');
-      img.style.setProperty('height', `${finalH}px`, 'important');
-      img.style.setProperty('max-width', '100%', 'important');
-      img.style.setProperty('max-height', 'none', 'important');
-      img.style.setProperty('object-fit', 'contain', 'important');
-      img.style.setProperty('display', 'block', 'important');
-      img.style.setProperty('margin', '0 auto', 'important');
-      img.style.setProperty('opacity', '1', 'important');
-      img.style.setProperty('visibility', 'visible', 'important');
+      applyFixedLogoStyles(img, finalW, finalH);
+    })
+  );
+}
+
+async function cropCloneSignaturesForPdf(clone: HTMLElement): Promise<void> {
+  const sigImgs = Array.from(
+    clone.querySelectorAll<HTMLImageElement>('img[alt*="Firma"], img[alt*="firma"]')
+  );
+  if (sigImgs.length === 0) return;
+
+  await Promise.all(
+    sigImgs.map(async (img) => {
+      try {
+        const srcKey = img.getAttribute('src') || img.src || '';
+        if (!srcKey) return;
+
+        const cachedCropped = signatureCropCache.get(srcKey);
+        if (cachedCropped) {
+          if (img.src !== cachedCropped) {
+            img.src = cachedCropped;
+            await waitForImageReady(img, 1200);
+          }
+          return;
+        }
+
+        await waitForImageReady(img, 2000);
+        if (!img.naturalWidth || !img.naturalHeight) return;
+
+        const c = document.createElement('canvas');
+        c.width = img.naturalWidth;
+        c.height = img.naturalHeight;
+        const ctx = c.getContext('2d', { willReadFrequently: true });
+        if (!ctx) return;
+        ctx.drawImage(img, 0, 0);
+        const pixels = ctx.getImageData(0, 0, c.width, c.height).data;
+        let minX = c.width;
+        let minY = c.height;
+        let maxX = -1;
+        let maxY = -1;
+        for (let y = 0; y < c.height; y++) {
+          const rowOffset = y * c.width;
+          for (let x = 0; x < c.width; x++) {
+            const idx = (rowOffset + x) * 4;
+            const a = pixels[idx + 3];
+            if (a > 20 && (pixels[idx] < 245 || pixels[idx + 1] < 245 || pixels[idx + 2] < 245)) {
+              if (x < minX) minX = x;
+              if (x > maxX) maxX = x;
+              if (y < minY) minY = y;
+              if (y > maxY) maxY = y;
+            }
+          }
+        }
+        if (maxX >= minX && maxY >= minY) {
+          const pad = 6;
+          const sx = Math.max(0, minX - pad);
+          const sy = Math.max(0, minY - pad);
+          const sw = Math.min(c.width - sx, maxX - minX + 1 + pad * 2);
+          const sh = Math.min(c.height - sy, maxY - minY + 1 + pad * 2);
+          const out = document.createElement('canvas');
+          out.width = sw;
+          out.height = sh;
+          const outCtx = out.getContext('2d');
+          if (outCtx) {
+            outCtx.drawImage(c, sx, sy, sw, sh, 0, 0, sw, sh);
+            const croppedUrl = out.toDataURL('image/png');
+            setBoundedCache(signatureCropCache, srcKey, croppedUrl);
+            img.src = croppedUrl;
+            await waitForImageReady(img, 1200);
+          }
+        }
+      } catch {
+        // Ignorar imágenes con restricción CORS
+      }
     })
   );
 }
@@ -281,7 +467,7 @@ function isCanvasRegionBlank(
   w: number,
   h: number
 ): boolean {
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   if (!ctx) return false;
   const rx = Math.max(0, Math.floor(x));
   const ry = Math.max(0, Math.floor(y));
@@ -292,14 +478,14 @@ function isCanvasRegionBlank(
   try {
     const { data } = ctx.getImageData(rx, ry, rw, rh);
     let nonWhiteCount = 0;
-    for (let i = 0; i < data.length; i += 16) {
+    for (let i = 0; i < data.length; i += 32) {
       const r = data[i];
       const g = data[i + 1];
       const b = data[i + 2];
       const a = data[i + 3];
       if (a > 30 && (r < 245 || g < 245 || b < 245)) {
         nonWhiteCount++;
-        if (nonWhiteCount > 12) return false;
+        if (nonWhiteCount > 10) return false;
       }
     }
     return true;
@@ -366,10 +552,8 @@ function compositeMissingImagesOnCanvas(pageEl: HTMLElement, canvas: HTMLCanvasE
 
     try {
       ctx.save();
-      // Restablecer la matriz de transformación residual de html2canvas (scale/translate) a 1:1 en píxeles reales
       ctx.setTransform(1, 0, 0, 1, 0, 0);
 
-      // Recortar estrictamente al interior de la celda contenedora para que nunca sobresalga de los bordes
       const td = img.closest('td');
       if (td) {
         const tdRect = td.getBoundingClientRect();
@@ -392,12 +576,17 @@ function compositeMissingImagesOnCanvas(pageEl: HTMLElement, canvas: HTMLCanvasE
   });
 }
 
-async function capturePageCanvas(pageEl: HTMLElement, targetWidth: number): Promise<HTMLCanvasElement> {
+async function capturePageCanvas(
+  pageEl: HTMLElement,
+  targetWidth: number,
+  captureScale: number,
+  captureState: { allowForeignObject: boolean }
+): Promise<{ canvas: HTMLCanvasElement; isBlank: boolean }> {
   const baseOptions = {
-    scale: 2,
+    scale: captureScale,
     useCORS: true,
     allowTaint: false,
-    imageTimeout: 15000,
+    imageTimeout: 8000,
     logging: false,
     backgroundColor: '#ffffff',
     width: targetWidth,
@@ -409,18 +598,24 @@ async function capturePageCanvas(pageEl: HTMLElement, targetWidth: number): Prom
   };
 
   let capturedCanvas: HTMLCanvasElement | null = null;
+  let usedForeignObject = false;
 
-  // Priorizar foreignObjectRendering para mantener bordes, alineación y bloques de texto idénticos a la Vista Previa
-  try {
-    const foreignCanvas = await html2canvas(pageEl, {
-      ...baseOptions,
-      foreignObjectRendering: true,
-    });
-    if (!isCanvasTainted(foreignCanvas) && !isCanvasBlank(foreignCanvas)) {
-      capturedCanvas = foreignCanvas;
+  // Priorizar foreignObjectRendering para fidelidad con la Vista Previa; si falla en pág. 1, omitirlo en las demás páginas
+  if (captureState.allowForeignObject) {
+    try {
+      const foreignCanvas = await html2canvas(pageEl, {
+        ...baseOptions,
+        foreignObjectRendering: true,
+      });
+      if (!isCanvasTainted(foreignCanvas) && !isCanvasBlank(foreignCanvas)) {
+        capturedCanvas = foreignCanvas;
+        usedForeignObject = true;
+      } else {
+        captureState.allowForeignObject = false;
+      }
+    } catch {
+      captureState.allowForeignObject = false;
     }
-  } catch {
-    // Respaldo automático con el renderizador estándar si foreignObjectRendering falla
   }
 
   if (!capturedCanvas) {
@@ -430,16 +625,19 @@ async function capturePageCanvas(pageEl: HTMLElement, targetWidth: number): Prom
     });
   }
 
-  // Si en algún celular foreignObjectRendering omitió el logo o una firma, estamparla en su celda exacta sin duplicar ni sobresalir
-  compositeMissingImagesOnCanvas(pageEl, capturedCanvas);
+  // Solo verificar imágenes faltantes cuando se usó foreignObjectRendering (el motor estándar ya pinta imágenes data-URL)
+  if (usedForeignObject) {
+    compositeMissingImagesOnCanvas(pageEl, capturedCanvas);
+  }
 
-  return capturedCanvas;
+  const blank = !usedForeignObject && isCanvasBlank(capturedCanvas);
+  return { canvas: capturedCanvas, isBlank: blank };
 }
 
 function ContinuityHeader({ data, pageNum, totalPages }: { data: PermitData; pageNum: number; totalPages: number }) {
   return (
     <div className="mb-2 avoid-break">
-      <table className="header-official-table w-full border-collapse border-2 border-black bg-white text-[10.5px]">
+      <table className="header-official-table w-full border-collapse border border-black bg-white text-[10.5px]">
         <colgroup>
           <col style={{ width: '18%' }} />
           <col style={{ width: '52%' }} />
@@ -539,7 +737,7 @@ function ContinuityHeader({ data, pageNum, totalPages }: { data: PermitData; pag
 
 function DocumentFooter({ pageNum, totalPages, isUnified = false }: { pageNum: number; totalPages: number; isUnified?: boolean }) {
   return (
-    <footer className="mt-auto pt-1.5 pb-0.5 border-t-2 border-black text-[9px] text-black flex justify-between items-center bg-white avoid-break">
+    <footer className="mt-auto pt-1.5 pb-0.5 border-t border-black text-[9px] text-black flex justify-between items-center bg-white avoid-break">
       <div className="flex items-center gap-2 leading-normal">
         <div className="font-black text-white bg-brand-700 px-2 py-1 rounded-xs text-[7.5px] uppercase tracking-wider flex items-center justify-center leading-normal shrink-0">
           Auditable SG-SST
@@ -617,6 +815,10 @@ export default function App() {
 
   const [isPreview, setIsPreview] = useState(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
+  const [pdfProgress, setPdfProgress] = useState<{ percent: number; label: string }>({
+    percent: 0,
+    label: 'Preparando documento...',
+  });
   const [copiedLinkFeedback, setCopiedLinkFeedback] = useState(false);
   const [isHeaderMenuOpen, setIsHeaderMenuOpen] = useState(false);
   const [isHeaderConfigExpanded, setIsHeaderConfigExpanded] = useState(false);
@@ -716,16 +918,26 @@ export default function App() {
   useEffect(() => {
     fetchServerHeaderConfig().then(serverConfig => {
       if (serverConfig) {
-        setData(prev => ({
-          ...prev,
-          companyLogo: serverConfig.logo !== undefined ? serverConfig.logo : prev.companyLogo,
-          documentCode: prev.documentCode || serverConfig.code,
-          documentVersion: prev.documentVersion || serverConfig.version,
-          documentValidity: prev.documentValidity || serverConfig.validity,
-          companyName: prev.companyName || serverConfig.companyName || initialPermitData.companyName,
-          companyNit: prev.companyNit || serverConfig.companyNit || '',
-          contractingCompany: prev.contractingCompany || serverConfig.companyName || initialPermitData.contractingCompany,
-        }));
+        setData(prev => {
+          const hasCustomLocalLogo = Boolean(prev.companyLogo && prev.companyLogo !== DEFAULT_INVEASAS_LOGO);
+          const serverHasCustomLogo = Boolean(serverConfig.logo && serverConfig.logo !== DEFAULT_INVEASAS_LOGO);
+          const nextLogo = serverHasCustomLogo
+            ? serverConfig.logo!
+            : hasCustomLocalLogo
+              ? prev.companyLogo
+              : (serverConfig.logo !== undefined ? serverConfig.logo : prev.companyLogo);
+
+          return {
+            ...prev,
+            companyLogo: nextLogo,
+            documentCode: prev.documentCode || serverConfig.code,
+            documentVersion: prev.documentVersion || serverConfig.version,
+            documentValidity: prev.documentValidity || serverConfig.validity,
+            companyName: prev.companyName || serverConfig.companyName || initialPermitData.companyName,
+            companyNit: prev.companyNit || serverConfig.companyNit || '',
+            contractingCompany: prev.contractingCompany || serverConfig.companyName || initialPermitData.contractingCompany,
+          };
+        });
       }
     });
   }, []);
@@ -1030,10 +1242,20 @@ export default function App() {
     }
 
     if (!formRef.current) return;
-    
+
+    const updatePdfProgress = async (percent: number, label: string) => {
+      setPdfProgress({ percent, label });
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    };
+
     setIsGeneratingPdf(true);
+    await updatePdfProgress(12, 'Preparando estructura y estilos del documento...');
 
     const targetWidth = 1000;
+    const isCompactDevice =
+      typeof window !== 'undefined' &&
+      (window.innerWidth < 768 || (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0));
+    const captureScale = isCompactDevice ? 1.5 : 1.7;
     
     // Contenedor aislado directo en document.body para heredar el 100% de fuentes y estilos Tailwind sin desconfiguraciones en móviles
     const sandbox = document.createElement('div');
@@ -1116,6 +1338,9 @@ export default function App() {
       (el as HTMLElement).style.setProperty('display', 'none', 'important');
     });
 
+    // Eliminar del clon las filas vacías de trabajadores para que el reporte PDF muestre únicamente los registrados
+    clone.querySelectorAll('tr[data-worker-empty="true"]').forEach((row) => row.remove());
+
     // Si el usuario estaba en modo continuo en pantalla, organizamos el clon en las 2 páginas oficiales
     if (layoutMode === 'unified') {
       const unifiedEl = clone.querySelector<HTMLElement>('#pdf-page-unified');
@@ -1154,7 +1379,7 @@ export default function App() {
         const continuityHdr = document.createElement('div');
         continuityHdr.className = 'mb-2 avoid-break';
         continuityHdr.innerHTML = `
-          <table class="header-official-table w-full border-collapse border-2 border-black bg-white text-[10.5px]">
+          <table class="header-official-table w-full border-collapse border border-black bg-white text-[10.5px]">
             <colgroup>
               <col style="width: 18%;" />
               <col style="width: 52%;" />
@@ -1245,78 +1470,26 @@ export default function App() {
         } catch {}
       }
 
-      // 2. Esperar carga y decodificación real de logotipos, firmas y cualquier imagen embebida
-      const images = Array.from(clone.querySelectorAll<HTMLImageElement>('img'));
-      await Promise.all(images.map((img) => waitForImageReady(img, 4000)));
+      await updatePdfProgress(28, 'Optimizando logotipo y firmas digitales...');
 
-      // 2.2 Normalizar logos corporativos (dimensiones explícitas + PNG decodificado para móviles)
-      await normalizeCloneLogosForPdf(clone, data.companyLogo || '');
-
-      // 2.5 Recortar márgenes transparentes de firmas guardadas para que queden centradas en cada casilla
-      const sigImgs = Array.from(
-        clone.querySelectorAll<HTMLImageElement>('img[alt*="Firma"], img[alt*="firma"]')
+      // 2. Esperar únicamente imágenes que aún no estén cargadas en memoria
+      const pendingImages = Array.from(clone.querySelectorAll<HTMLImageElement>('img')).filter(
+        (img) => !img.complete || img.naturalWidth === 0
       );
-      await Promise.all(
-        sigImgs.map(async (img) => {
-          try {
-            if (!img.naturalWidth || !img.naturalHeight) return;
-            const c = document.createElement('canvas');
-            c.width = img.naturalWidth;
-            c.height = img.naturalHeight;
-            const ctx = c.getContext('2d');
-            if (!ctx) return;
-            ctx.drawImage(img, 0, 0);
-            const pixels = ctx.getImageData(0, 0, c.width, c.height).data;
-            let minX = c.width;
-            let minY = c.height;
-            let maxX = -1;
-            let maxY = -1;
-            for (let y = 0; y < c.height; y++) {
-              for (let x = 0; x < c.width; x++) {
-                const idx = (y * c.width + x) * 4;
-                const a = pixels[idx + 3];
-                const r = pixels[idx];
-                const g = pixels[idx + 1];
-                const b = pixels[idx + 2];
-                if (a > 20 && (r < 245 || g < 245 || b < 245)) {
-                  if (x < minX) minX = x;
-                  if (x > maxX) maxX = x;
-                  if (y < minY) minY = y;
-                  if (y > maxY) maxY = y;
-                }
-              }
-            }
-            if (maxX >= minX && maxY >= minY) {
-              const pad = 6;
-              const sx = Math.max(0, minX - pad);
-              const sy = Math.max(0, minY - pad);
-              const sw = Math.min(c.width - sx, maxX - minX + 1 + pad * 2);
-              const sh = Math.min(c.height - sy, maxY - minY + 1 + pad * 2);
-              const out = document.createElement('canvas');
-              out.width = sw;
-              out.height = sh;
-              const outCtx = out.getContext('2d');
-              if (outCtx) {
-                outCtx.drawImage(c, sx, sy, sw, sh, 0, 0, sw, sh);
-                const croppedUrl = out.toDataURL('image/png');
-                await new Promise<void>((res) => {
-                  img.onload = () => res();
-                  img.onerror = () => res();
-                  img.src = croppedUrl;
-                  if (img.complete) res();
-                });
-              }
-            }
-          } catch {
-            // Ignorar imágenes con restricción CORS
-          }
-        })
-      );
+      if (pendingImages.length > 0) {
+        await Promise.all(pendingImages.map((img) => waitForImageReady(img, 3000)));
+      }
 
-      // 3. Pausa para reflow y aplicación de estilos completos
-      await new Promise(resolve => setTimeout(resolve, 200));
+      // 2.2 Normalizar logos corporativos y recortar firmas en paralelo usando caché en memoria
+      await Promise.all([
+        normalizeCloneLogosForPdf(clone, data.companyLogo || ''),
+        cropCloneSignaturesForPdf(clone),
+      ]);
 
-      // 3.5 Convertir campos de formulario visibles del clon a texto fijo usando medidas reales post-reflow
+      // 3. Esperar el siguiente ciclo de pintura (sin pausas fijas innecesarias)
+      await waitForNextFrame();
+
+      // 3.5 Convertir campos de formulario visibles del clon a texto fijo en 2 fases (sin reflows por campo)
       replaceCloneFormControlsWithStaticText(clone);
 
       // 3.6 Verificar que ninguna página supere el ancho de 1000px para preservar bordes derechos
@@ -1337,14 +1510,23 @@ export default function App() {
       const printableHeightMm = pageHeightMm - (marginMm * 2); // 267.4 mm
 
       let addedPagesCount = 0;
+      const totalPages = Math.max(1, pageElements.length);
+      const captureState = { allowForeignObject: true };
 
       for (let i = 0; i < pageElements.length; i++) {
         const pageEl = pageElements[i];
+        const pagePercent = Math.round(45 + ((i + 0.35) / totalPages) * 45);
+        await updatePdfProgress(pagePercent, `Renderizando página ${i + 1} de ${totalPages}...`);
 
-        // 5. Captura con html2canvas (prioriza foreignObjectRendering con respaldo automático)
-        const canvas = await capturePageCanvas(pageEl, targetWidth);
+        // 5. Captura optimizada con html2canvas (evita dobles renderizados redundantes)
+        const { canvas, isBlank } = await capturePageCanvas(
+          pageEl,
+          targetWidth,
+          captureScale,
+          captureState
+        );
 
-        if (isCanvasBlank(canvas)) continue;
+        if (isBlank) continue;
 
         // 6. Proporción exacta Carta sin desplazamiento de márgenes
         const aspectRatio = canvas.width / canvas.height;
@@ -1366,16 +1548,19 @@ export default function App() {
           pdf.addPage('letter', 'portrait');
         }
 
-        const imgData = canvas.toDataURL('image/jpeg', 0.96);
+        const imgData = canvas.toDataURL('image/jpeg', 0.9);
         pdf.addImage(imgData, 'JPEG', posX, posY, renderWidth, renderHeight, undefined, 'FAST');
         addedPagesCount++;
       }
 
+      await updatePdfProgress(96, 'Ensamblando y descargando archivo PDF...');
       pdf.save(`Permiso_Alturas_Oficial_${data.documentCode || 'F-SST-045'}_No${data.permitNumber || '001'}_${data.date || 'SinFecha'}.pdf`);
+      await updatePdfProgress(100, '¡PDF oficial descargado!');
     } catch (err) {
       console.error('Error al generar PDF:', err);
     } finally {
       setIsGeneratingPdf(false);
+      setPdfProgress({ percent: 0, label: 'Preparando documento...' });
       if (document.body.contains(sandbox)) {
         document.body.removeChild(sandbox);
       }
@@ -2157,28 +2342,35 @@ export default function App() {
       <PersonnelDirectoryModal onNotify={showLogoFeedback} />
       <AuthModal />
 
-      {/* Modal de Progreso para Generación de PDF (Garantiza experiencia limpia en celulares) */}
+      {/* Modal de Progreso para Generación de PDF (Indicador paso a paso para móvil y escritorio) */}
       {isGeneratingPdf && (
-        <div 
+        <div
           className="fixed inset-0 z-[99999] bg-slate-900/80 backdrop-blur-xs flex flex-col items-center justify-center p-4 text-center select-none"
           role="status"
           aria-live="polite"
         >
           <div className="bg-white rounded-xl shadow-2xl p-6 sm:p-7 max-w-sm w-full flex flex-col items-center border border-slate-200">
-            <div className="w-14 h-14 rounded-full bg-brand-50 border-2 border-brand-600 flex items-center justify-center text-brand-700 mb-3 animate-pulse">
-              <Download size={26} className="animate-bounce" />
+            <div className="w-14 h-14 rounded-full bg-brand-50 border-2 border-brand-600 flex items-center justify-center text-brand-700 mb-3">
+              <Download size={24} className="animate-bounce" />
             </div>
             <h3 className="text-base font-black text-slate-900 mb-1">
               Generando PDF Oficial
             </h3>
             <p className="text-xs text-slate-600 mb-4 leading-relaxed">
-              Alineando márgenes uniformes (6 mm), tablas y firmas en alta resolución (2x) conforme a la <strong>Resolución 4272/2021</strong>.
+              Formato Carta conforme a la <strong>Resolución 4272/2021</strong> con bordes uniformes y firmas verificadas.
             </p>
-            <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden mb-2">
-              <div className="bg-brand-600 h-2 rounded-full animate-pulse w-full" />
+            <div className="w-full flex items-center justify-between text-[11px] font-bold text-slate-700 mb-1.5">
+              <span className="truncate pr-2 text-left">{pdfProgress.label}</span>
+              <span className="tabular-nums text-brand-700 shrink-0">{pdfProgress.percent}%</span>
             </div>
-            <span className="text-[11px] font-semibold text-brand-700">
-              Listo para cualquier celular o computadora...
+            <div className="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden mb-2 border border-slate-200">
+              <div
+                className="bg-brand-600 h-full rounded-full transition-all duration-200 ease-out"
+                style={{ width: `${Math.max(8, pdfProgress.percent)}%` }}
+              />
+            </div>
+            <span className="text-[11px] font-medium text-slate-500">
+              Optimizado para celulares y computadoras
             </span>
           </div>
         </div>

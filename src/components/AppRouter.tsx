@@ -121,12 +121,6 @@ export function AppRouter() {
   // 2. Verificación síncrona estricta: sin usuario autenticado en Firebase, nunca montar <App />
   const isVerified = Boolean(user && auth.currentUser);
   if (!isVerified || route === 'login') {
-    if (!isVerified && typeof window !== 'undefined') {
-      const loginUrl = getRouteUrl('login');
-      if (`${window.location.pathname}${window.location.hash}` !== loginUrl) {
-        window.history.replaceState(null, '', loginUrl);
-      }
-    }
     return (
       <>
         <LoginPage onAuthenticated={() => navigateReplace('home')} />

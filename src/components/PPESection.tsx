@@ -121,24 +121,52 @@ function AutoResizeToolTextarea({
     const el = textareaRef.current;
     if (!el) return;
 
+    let rafId: number | null = null;
+    let lastWidth = el.clientWidth;
+
     const resize = () => {
+      const prevHeight = el.style.height;
       el.style.height = 'auto';
+      let nextHeight = '';
       if (el.scrollHeight > 0) {
-        el.style.height = `${el.scrollHeight}px`;
+        nextHeight = `${el.scrollHeight}px`;
       } else if (value) {
         const estimatedLines = value
           .split('\n')
           .reduce((acc, line) => acc + Math.max(1, Math.ceil(line.length / 44)), 0);
-        el.style.height = `${Math.max(19, estimatedLines * 12 + 6)}px`;
+        nextHeight = `${Math.max(19, estimatedLines * 12 + 6)}px`;
+      }
+      if (nextHeight) {
+        el.style.height = nextHeight;
+      } else if (prevHeight) {
+        el.style.height = prevHeight;
       }
     };
 
     resize();
 
     if (typeof ResizeObserver !== 'undefined') {
-      const observer = new ResizeObserver(() => resize());
+      const observer = new ResizeObserver((entries) => {
+        const entry = entries[0];
+        const nextWidth = Math.round(entry?.contentRect?.width ?? el.clientWidth);
+        if (nextWidth === lastWidth) return;
+        lastWidth = nextWidth;
+
+        if (rafId !== null) {
+          cancelAnimationFrame(rafId);
+        }
+        rafId = requestAnimationFrame(() => {
+          rafId = null;
+          resize();
+        });
+      });
       observer.observe(el);
-      return () => observer.disconnect();
+      return () => {
+        if (rafId !== null) {
+          cancelAnimationFrame(rafId);
+        }
+        observer.disconnect();
+      };
     }
   }, [value]);
 
@@ -774,8 +802,8 @@ export function PPESection({ data, updateData }: PPESectionProps) {
       {/* =================================================================
           MATRIZ OFICIAL COMPACTA PARA VISTA PREVIA, PDF E IMPRESIÓN
           ================================================================= */}
-      <div className="hidden print:block">
-        <div className="grid grid-cols-3 divide-y-0 divide-x divide-black">
+      <div className="hidden print:block overflow-hidden">
+        <div className="grid grid-cols-3 divide-y-0 divide-x divide-black -mb-px">
           {/* Columna 1: Protección contra caídas */}
           <div className="flex flex-col">
             <div className="bg-brand-100/90 font-bold text-[9px] sm:text-[9.5px] text-center flex border-b border-black text-black min-h-[24px] items-stretch">
@@ -812,16 +840,16 @@ export function PPESection({ data, updateData }: PPESectionProps) {
               ))}
             </div>
 
-            {/* Sub-tabla Herramientas Aseguradas en tabla HTML con bordes cerrados */}
+            {/* Sub-tabla Herramientas Aseguradas con bordes 1px uniformes (sin bordes externos duplicados) */}
             <div className="flex-1 flex flex-col">
-              <table className="w-full border-collapse table-fixed text-[9px]" style={{ borderSpacing: 0 }}>
+              <table className="ppe-tools-table w-full border-0 border-collapse table-fixed text-[9px]" style={{ borderSpacing: 0 }}>
                 <colgroup>
                   <col />
                   <col style={{ width: '48px' }} />
                 </colgroup>
                 <thead>
                   <tr className="bg-brand-100/90 font-bold text-[9px] sm:text-[9.5px] text-black">
-                    <th className="border-b border-r border-black px-1.5 py-1 text-center uppercase tracking-tight font-black leading-snug align-middle relative">
+                    <th className="border-t-0 border-l-0 border-b border-r border-black px-1.5 py-1 text-center uppercase tracking-tight font-black leading-snug align-middle relative">
                       <span>Herramientas</span>
                       <button
                         type="button"
@@ -832,7 +860,7 @@ export function PPESection({ data, updateData }: PPESectionProps) {
                         + Herramienta
                       </button>
                     </th>
-                    <th className="border-b border-black px-1 py-1 text-center font-black text-black align-middle">
+                    <th className="border-t-0 border-l-0 border-r-0 border-b border-black px-1 py-1 text-center font-black text-black align-middle">
                       Cant.
                     </th>
                   </tr>
@@ -842,7 +870,7 @@ export function PPESection({ data, updateData }: PPESectionProps) {
                     const hasToolEntry = idx < toolsList.length;
                     return (
                       <tr key={idx} className="bg-white" style={{ height: '22px' }}>
-                        <td className="border-b border-r border-black px-1.5 py-0.5 text-left align-middle bg-white">
+                        <td className="border-t-0 border-l-0 border-b border-r border-black px-1.5 py-0.5 text-left align-middle bg-white">
                           <div className="flex items-center justify-start gap-1 min-w-0">
                             <AutoResizeToolTextarea
                               value={tool.name}
@@ -862,7 +890,7 @@ export function PPESection({ data, updateData }: PPESectionProps) {
                             )}
                           </div>
                         </td>
-                        <td className="border-b border-black p-0 text-center align-middle bg-white">
+                        <td className="border-t-0 border-l-0 border-r-0 border-b border-black p-0 text-center align-middle bg-white">
                           <input
                             type="text"
                             value={tool.qty}

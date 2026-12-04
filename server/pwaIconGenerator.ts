@@ -1,7 +1,21 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import sharp from 'sharp';
+
+type SharpFn = typeof import('sharp')['default'];
+let cachedSharpLoader: Promise<SharpFn | null> | null = null;
+
+async function loadSharp(): Promise<SharpFn | null> {
+  if (!cachedSharpLoader) {
+    cachedSharpLoader = import('sharp')
+      .then((mod) => (mod.default ?? mod) as SharpFn)
+      .catch((err) => {
+        console.warn('[pwaIconGenerator] sharp no disponible en este entorno; se conservarán los iconos estáticos:', err instanceof Error ? err.message : err);
+        return null;
+      });
+  }
+  return cachedSharpLoader;
+}
 
 export interface GeneratedPwaIconBuffers {
   version: string;
@@ -24,6 +38,7 @@ function bufferToPngDataUrl(buf: Buffer): string {
 }
 
 async function renderSquarePngBuffer(
+  sharpFn: SharpFn,
   sourceBuffer: Buffer,
   size: number,
   paddingRatio: number
@@ -32,18 +47,18 @@ async function renderSquarePngBuffer(
   const innerSize = Math.max(1, size - safeMargin * 2);
 
   // Redimensionar conservando relación de aspecto sin recortar y aplanar sobre fondo blanco sólido
-  const resized = await sharp(sourceBuffer, { density: 300 })
+  const resized = await sharpFn(sourceBuffer, { density: 300 })
     .rotate()
     .resize(innerSize, innerSize, {
       fit: 'contain',
       background: { r: 255, g: 255, b: 255, alpha: 1 },
-      kernel: sharp.kernel.lanczos3,
+      kernel: sharpFn.kernel.lanczos3,
     })
     .flatten({ background: { r: 255, g: 255, b: 255 } })
     .png({ compressionLevel: 9 })
     .toBuffer();
 
-  return sharp({
+  return sharpFn({
     create: {
       width: size,
       height: size,
@@ -73,14 +88,17 @@ export function decodeImageDataUrl(dataUrl: string): Buffer | null {
 
 export async function generatePwaIconsFromBuffer(
   sourceBuffer: Buffer
-): Promise<GeneratedPwaIconBuffers> {
+): Promise<GeneratedPwaIconBuffers | null> {
+  const sharpFn = await loadSharp();
+  if (!sharpFn) return null;
+
   const version = crypto.createHash('sha256').update(sourceBuffer).digest('hex').slice(0, 10);
 
   const [icon180, icon192, icon512, iconMaskable512] = await Promise.all([
-    renderSquarePngBuffer(sourceBuffer, 180, 0.1),
-    renderSquarePngBuffer(sourceBuffer, 192, 0.1),
-    renderSquarePngBuffer(sourceBuffer, 512, 0.1),
-    renderSquarePngBuffer(sourceBuffer, 512, 0.18),
+    renderSquarePngBuffer(sharpFn, sourceBuffer, 180, 0.1),
+    renderSquarePngBuffer(sharpFn, sourceBuffer, 192, 0.1),
+    renderSquarePngBuffer(sharpFn, sourceBuffer, 512, 0.1),
+    renderSquarePngBuffer(sharpFn, sourceBuffer, 512, 0.18),
   ]);
 
   return {
@@ -99,6 +117,8 @@ export async function generatePwaIconDataUrlsFromLogo(
   if (!sourceBuffer || sourceBuffer.length === 0) return null;
 
   const buffers = await generatePwaIconsFromBuffer(sourceBuffer);
+  if (!buffers) return null;
+
   return {
     version: buffers.version,
     icon180: bufferToPngDataUrl(buffers.icon180),

@@ -140,10 +140,12 @@ function pwaAutoSyncPlugin(buildId: string, builtAt: string): Plugin {
         if (companyLogoBuf) {
           try {
             const generated = await generatePwaIconsFromBuffer(companyLogoBuf);
-            fs.writeFileSync(path.join(outIconsDir, 'apple-touch-icon.png'), generated.icon180);
-            fs.writeFileSync(path.join(outIconsDir, 'icon-192.png'), generated.icon192);
-            fs.writeFileSync(path.join(outIconsDir, 'icon-512.png'), generated.icon512);
-            fs.writeFileSync(path.join(outIconsDir, 'icon-maskable-512.png'), generated.iconMaskable512);
+            if (generated) {
+              fs.writeFileSync(path.join(outIconsDir, 'apple-touch-icon.png'), generated.icon180);
+              fs.writeFileSync(path.join(outIconsDir, 'icon-192.png'), generated.icon192);
+              fs.writeFileSync(path.join(outIconsDir, 'icon-512.png'), generated.icon512);
+              fs.writeFileSync(path.join(outIconsDir, 'icon-maskable-512.png'), generated.iconMaskable512);
+            }
           } catch (err) {
             console.warn('[pwa-auto-sync-version] No se pudieron regenerar los iconos desde company_logo:', err);
           }

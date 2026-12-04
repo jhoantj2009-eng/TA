@@ -56,7 +56,7 @@ export function ClosureSection({ data, updateData }: ClosureSectionProps) {
   };
 
   return (
-    <div className="border border-slate-700 mb-1 bg-white shadow-2xs text-[8.5px] sm:text-[9px]">
+    <div className="border border-black mb-1 bg-white shadow-2xs text-[8.5px] sm:text-[9px]">
       {/* Modal para firmas de cierre */}
       {activeModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 print:hidden">
@@ -102,17 +102,17 @@ export function ClosureSection({ data, updateData }: ClosureSectionProps) {
       )}
 
       {/* Cabecera con azul petróleo corporativo */}
-      <div className="bg-brand-700 text-white font-bold py-1 px-2 text-[10.5px] sm:text-xs uppercase tracking-wider text-center relative border-b border-slate-700 flex items-center justify-center">
+      <div className="bg-brand-700 text-white font-bold py-1 px-2 text-[10.5px] sm:text-xs uppercase tracking-wider text-center relative border-b border-black flex items-center justify-center">
         <span>VIII. DECLARACIÓN DE CUMPLIMIENTO Y CIERRE DEL PERMISO</span>
       </div>
 
       {/* Texto Legal Declarativo */}
-      <p className="py-1 px-3 text-slate-800 leading-tight text-[8px] sm:text-[8.5px] text-center border-b border-slate-400 bg-brand-50/30 font-medium">
+      <p className="py-1 px-3 text-slate-800 leading-tight text-[8px] sm:text-[8.5px] text-center border-b border-black bg-brand-50/30 font-medium">
         Se hace constar que se han inspeccionado las condiciones físicas, meteorológicas y de seguridad del sitio de trabajo. Los trabajadores portaron sus EPP certificados. Al finalizar las labores se suspendió la actividad, se retiraron equipos y se entrega el área completamente limpia y segura.
       </p>
 
       {/* Controles de Cierre y Firmas Emparejadas */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-700 text-[8px] sm:text-[8.5px] bg-white">
+      <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-black text-[8px] sm:text-[8.5px] bg-white">
         
         {/* Hora y Estado del Área */}
         <div className="flex flex-col justify-around p-1.5 bg-brand-50/50 items-center text-center">
