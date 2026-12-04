@@ -1633,80 +1633,9 @@ export default function App() {
             </div>
           </div>
 
-          {/* Controles organizados: Archivo/Personal + Autoguardado + Secundarios + Principal + Menú "⋯" */}
+          {/* Controles organizados: Secundarios + Menú "⋯" + Principal */}
           <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-between lg:justify-end gap-2">
-            {/* Historial, Directorio de Personal y Guardar en Historial */}
-            <div className="flex items-center bg-slate-800/90 border border-slate-700 rounded-lg p-0.5 gap-0.5 shrink-0">
-              <button
-                type="button"
-                onClick={openHistory}
-                title="Abrir historial y búsqueda de permisos"
-                className="min-h-[36px] sm:min-h-[30px] flex-1 sm:flex-initial px-2.5 py-1 rounded-md text-xs font-medium text-slate-200 hover:text-white hover:bg-slate-700/80 flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
-              >
-                <History size={15} className="text-brand-300 shrink-0" />
-                <span>Historial</span>
-                {user && permits.length > 0 && (
-                  <span className="px-1.5 py-0.2 rounded-sm bg-brand-700 text-white text-[10px] font-bold tabular-nums">
-                    {permits.length}
-                  </span>
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => openDirectory({ title: 'Directorio de Personal y Firmas' })}
-                title="Gestionar directorio de personal y firmas guardadas"
-                className="min-h-[36px] sm:min-h-[30px] flex-1 sm:flex-initial px-2.5 py-1 rounded-md text-xs font-medium text-slate-200 hover:text-white hover:bg-slate-700/80 flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
-              >
-                <Users size={15} className="text-brand-300 shrink-0" />
-                <span>Personal</span>
-                {user && personnel.length > 0 && (
-                  <span className="px-1.5 py-0.2 rounded-sm bg-slate-700 text-slate-200 text-[10px] font-bold tabular-nums">
-                    {personnel.length}
-                  </span>
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleSaveToHistory(false)}
-                disabled={isSavingToHistory}
-                title={user ? 'Guardar o actualizar este permiso en el historial' : 'Conectar cuenta y guardar en historial'}
-                className="min-h-[36px] sm:min-h-[30px] flex-1 sm:flex-initial px-2.5 py-1 rounded-md text-xs font-medium text-emerald-300 hover:text-white hover:bg-emerald-700/70 flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer disabled:opacity-60"
-              >
-                <BookmarkPlus size={15} className="shrink-0" />
-                <span>{isSavingToHistory ? 'Guardando...' : 'Archivar'}</span>
-              </button>
-            </div>
-
             <div className="flex items-center justify-between sm:justify-end gap-1.5 sm:gap-2">
-              {/* Indicador de Autoguardado */}
-              <button
-                type="button"
-                onClick={handleManualSave}
-                title="Autoguardado activo cada 30 segundos en este navegador. Haz clic para guardar inmediatamente."
-                className={`min-h-[40px] sm:min-h-[34px] px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors border whitespace-nowrap shrink-0 ${
-                  isAutoSaving
-                    ? 'bg-brand-950/90 border-brand-500 text-brand-200'
-                    : 'bg-slate-800/80 hover:bg-slate-800 border-slate-700 text-slate-300 hover:text-white'
-                }`}
-              >
-                {isAutoSaving ? (
-                  <>
-                    <CloudUpload size={14} className="text-brand-300 animate-pulse shrink-0" />
-                    <span>Guardando...</span>
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle2 size={14} className="text-emerald-400 shrink-0" />
-                    <span className="hidden md:inline text-slate-400">Guardado:</span>
-                    <span className="text-slate-200 font-semibold tabular-nums">
-                      {formatAutoSaveTime(lastAutoSaveTime)}
-                    </span>
-                    <Save size={12} className="text-slate-400 ml-0.5 shrink-0 hidden sm:inline" />
-                  </>
-                )}
-              </button>
 
               {/* Acciones secundarias agrupadas: Vista Previa, Compartir, Imprimir */}
               <div className="flex items-center bg-slate-800/90 border border-slate-700 rounded-lg p-0.5 gap-0.5 shrink-0">

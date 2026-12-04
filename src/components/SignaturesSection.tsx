@@ -260,15 +260,6 @@ export function SignaturesSection({
             <div>
               <h4 className="font-bold text-xs sm:text-sm tracking-tight text-white flex items-center gap-2">
                 <span>Validación de Firmas Obligatorias SG-SST (Res. 4272/2021)</span>
-                {validation.isValid ? (
-                  <span className="text-[10px] font-semibold bg-emerald-700/80 text-emerald-100 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
-                    <Check size={11} /> Listo para PDF
-                  </span>
-                ) : (
-                  <span className="text-[10px] font-semibold bg-red-800/80 text-red-100 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
-                    <Lock size={11} /> PDF Bloqueado
-                  </span>
-                )}
               </h4>
               <p className="text-[10px] text-slate-400 mt-0.5">
                 Requisito indispensable: Se exige la firma registrada (canvas con trazo válido) tanto del <strong className="text-slate-200">Responsable SST</strong> como del <strong className="text-slate-200">Trabajador</strong> para permitir la descarga del PDF oficial.
