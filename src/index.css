@@ -98,12 +98,47 @@ img[src^="data:image/gif;base64,R0lGODlhAQABAI"] {
   opacity: 0 !important;
 }
 
-.preview-mode .pdf-page:not(.pdf-page-unified) {
-  min-height: 263mm;
+/* Tamaño de página fijo Carta en Vista Previa (evita desbordes y cortes en móvil y escritorio) */
+.preview-mode main {
+  width: 100% !important;
+  max-width: 100% !important;
+  overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch;
+  padding-left: 12px !important;
+  padding-right: 12px !important;
+}
+
+.preview-mode main > div {
+  width: 1000px !important;
+  min-width: 1000px !important;
+  max-width: 1000px !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+  background-color: transparent !important;
+}
+
+.preview-mode .pdf-page {
+  width: 1000px !important;
+  min-width: 1000px !important;
+  max-width: 1000px !important;
   padding: 20px !important;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-start;
+  margin: 0 auto !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: flex-start !important;
+  box-sizing: border-box !important;
+  background-color: #ffffff !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+}
+
+.preview-mode .pdf-page:not(.pdf-page-unified) {
+  min-height: 1290px !important;
+}
+
+.preview-mode .pdf-page-unified {
+  min-height: auto !important;
 }
 
 /* Enforce desktop layout in preview and PDF rendering (Garantiza que al descargar en móvil no se desorganice) */
@@ -113,6 +148,7 @@ img[src^="data:image/gif;base64,R0lGODlhAQABAI"] {
   width: 100% !important;
   table-layout: fixed !important;
   border-collapse: collapse !important;
+  border-spacing: 0 !important;
 }
 
 /* Visibility */
@@ -278,7 +314,7 @@ img[src^="data:image/gif;base64,R0lGODlhAQABAI"] {
 .preview-mode .md\:border-r-2,
 .pdf-render-desktop .sm\:border-r-2,
 .pdf-render-desktop .md\:border-r-2 {
-  border-right-width: 2px !important;
+  border-right-width: 1px !important;
 }
 
 .preview-mode .sm\:w-28,
@@ -396,7 +432,7 @@ img[src^="data:image/gif;base64,R0lGODlhAQABAI"] {
   min-width: 0;
 }
 
-/* Unified PDF Canvas Rendering (Alineado a proporción Carta/A4 sin cortes) */
+/* Unified PDF Canvas Rendering & Preview Mode (Bordes uniformes 1px #000000, sin sombras y tamaño fijo Carta) */
 .pdf-render-desktop,
 .pdf-render-desktop *:not(svg):not(path):not(circle):not(rect):not(line):not(polyline):not(polygon) {
   font-family: Arial, 'Helvetica Neue', Helvetica, sans-serif !important;
@@ -407,13 +443,19 @@ img[src^="data:image/gif;base64,R0lGODlhAQABAI"] {
   color: #000000 !important;
 }
 
-.pdf-render-desktop .shadow-lg,
-.pdf-render-desktop .shadow-2xs,
-.pdf-render-desktop .shadow-xs,
-.preview-mode .shadow-lg,
-.preview-mode .shadow-2xs,
-.preview-mode .shadow-xs {
+.pdf-render-desktop .pdf-page,
+.pdf-render-desktop .pdf-page *,
+.preview-mode .pdf-page,
+.preview-mode .pdf-page * {
+  box-sizing: border-box !important;
   box-shadow: none !important;
+  text-shadow: none !important;
+  filter: none !important;
+  outline: none !important;
+  --tw-shadow: 0 0 #0000 !important;
+  --tw-shadow-colored: 0 0 #0000 !important;
+  --tw-ring-shadow: 0 0 #0000 !important;
+  --tw-ring-offset-shadow: 0 0 #0000 !important;
 }
 
 .pdf-render-desktop .pdf-page {
@@ -476,23 +518,125 @@ img[src^="data:image/gif;base64,R0lGODlhAQABAI"] {
   page-break-inside: avoid !important;
 }
 
-.pdf-render-desktop .pdf-page table th,
-.pdf-render-desktop .pdf-page table td,
-.preview-mode .pdf-page table th,
-.preview-mode .pdf-page table td,
-.pdf-render-desktop .pdf-page .border-slate-500,
-.pdf-render-desktop .pdf-page .border-slate-600,
-.preview-mode .pdf-page .border-slate-500,
-.preview-mode .pdf-page .border-slate-600,
-.pdf-render-desktop .pdf-page .divide-slate-500 > :not([hidden]) ~ :not([hidden]),
-.preview-mode .pdf-page .divide-slate-500 > :not([hidden]) ~ :not([hidden]) {
+/* Unificación estricta de bordes de tablas, celdas y secciones en Preview y PDF (1px solid #000000) */
+.pdf-render-desktop .pdf-page table,
+.preview-mode .pdf-page table {
+  width: 100% !important;
+  min-width: 0 !important;
+  table-layout: fixed !important;
+  border-collapse: collapse !important;
+  border-spacing: 0 !important;
+}
+
+.pdf-render-desktop .pdf-page table:not(.ppe-tools-table),
+.preview-mode .pdf-page table:not(.ppe-tools-table) {
+  border: 1px solid #000000 !important;
+}
+
+.pdf-render-desktop .pdf-page table:not(.ppe-tools-table) th,
+.pdf-render-desktop .pdf-page table:not(.ppe-tools-table) td,
+.preview-mode .pdf-page table:not(.ppe-tools-table) th,
+.preview-mode .pdf-page table:not(.ppe-tools-table) td {
+  border: 1px solid #000000 !important;
+  box-sizing: border-box !important;
+}
+
+/* Evitar doble costura horizontal cuando una tabla va pegada debajo de un encabezado o caja de criterios */
+.pdf-render-desktop .pdf-page div + .overflow-x-auto > table,
+.preview-mode .pdf-page div + .overflow-x-auto > table {
+  border-top: 0 !important;
+}
+
+.pdf-render-desktop .pdf-page div + .overflow-x-auto > table > thead > tr:first-child > th,
+.pdf-render-desktop .pdf-page div + .overflow-x-auto > table > tbody:first-child > tr:first-child > td,
+.preview-mode .pdf-page div + .overflow-x-auto > table > thead > tr:first-child > th,
+.preview-mode .pdf-page div + .overflow-x-auto > table > tbody:first-child > tr:first-child > td {
+  border-top: 0 !important;
+}
+
+.pdf-render-desktop .pdf-page .border,
+.pdf-render-desktop .pdf-page .border-t,
+.pdf-render-desktop .pdf-page .border-b,
+.pdf-render-desktop .pdf-page .border-l,
+.pdf-render-desktop .pdf-page .border-r,
+.pdf-render-desktop .pdf-page .border-2,
+.pdf-render-desktop .pdf-page .border-t-2,
+.pdf-render-desktop .pdf-page .border-b-2,
+.pdf-render-desktop .pdf-page .border-l-2,
+.pdf-render-desktop .pdf-page .border-r-2,
+.preview-mode .pdf-page .border,
+.preview-mode .pdf-page .border-t,
+.preview-mode .pdf-page .border-b,
+.preview-mode .pdf-page .border-l,
+.preview-mode .pdf-page .border-r,
+.preview-mode .pdf-page .border-2,
+.preview-mode .pdf-page .border-t-2,
+.preview-mode .pdf-page .border-b-2,
+.preview-mode .pdf-page .border-l-2,
+.preview-mode .pdf-page .border-r-2,
+.pdf-render-desktop .pdf-page .divide-x > :not([hidden]) ~ :not([hidden]),
+.pdf-render-desktop .pdf-page .divide-y > :not([hidden]) ~ :not([hidden]),
+.preview-mode .pdf-page .divide-x > :not([hidden]) ~ :not([hidden]),
+.preview-mode .pdf-page .divide-y > :not([hidden]) ~ :not([hidden]) {
   border-color: #000000 !important;
+  border-style: solid !important;
+}
+
+.pdf-render-desktop .pdf-page .border-2,
+.preview-mode .pdf-page .border-2 {
+  border-width: 1px !important;
+}
+
+.pdf-render-desktop .pdf-page .border-t-2,
+.preview-mode .pdf-page .border-t-2 {
+  border-top-width: 1px !important;
+}
+
+.pdf-render-desktop .pdf-page .border-b-2,
+.preview-mode .pdf-page .border-b-2 {
+  border-bottom-width: 1px !important;
+}
+
+.pdf-render-desktop .pdf-page .border-l-2,
+.preview-mode .pdf-page .border-l-2 {
+  border-left-width: 1px !important;
+}
+
+.pdf-render-desktop .pdf-page .border-r-2,
+.preview-mode .pdf-page .border-r-2 {
+  border-right-width: 1px !important;
+}
+
+/* Sub-tabla de Herramientas dentro de Sección IV: sin bordes externos duplicados contra la columna padre ni la fila superior */
+.pdf-render-desktop .ppe-tools-table,
+.preview-mode .ppe-tools-table {
+  border: 0 !important;
+  border-collapse: collapse !important;
+  border-spacing: 0 !important;
+}
+
+.pdf-render-desktop .ppe-tools-table th,
+.pdf-render-desktop .ppe-tools-table td,
+.preview-mode .ppe-tools-table th,
+.preview-mode .ppe-tools-table td {
+  border-top: 0 !important;
+  border-left: 0 !important;
+  border-right: 0 !important;
+  border-bottom: 1px solid #000000 !important;
+  box-sizing: border-box !important;
+}
+
+.pdf-render-desktop .ppe-tools-table th:first-child,
+.pdf-render-desktop .ppe-tools-table td:first-child,
+.preview-mode .ppe-tools-table th:first-child,
+.preview-mode .ppe-tools-table td:first-child {
+  border-right: 1px solid #000000 !important;
 }
 
 @media print {
   @page {
     size: letter portrait;
-    margin: 7mm 8mm;
+    margin: 6mm;
   }
 
   html, body {
@@ -509,43 +653,75 @@ img[src^="data:image/gif;base64,R0lGODlhAQABAI"] {
   }
 
   main {
-    width: 100% !important;
-    max-width: 210mm !important;
+    width: 203.9mm !important;
+    max-width: 203.9mm !important;
     margin: 0 auto !important;
     padding: 0 !important;
+    overflow: visible !important;
+  }
+
+  main > div {
+    width: 203.9mm !important;
+    min-width: 203.9mm !important;
+    max-width: 203.9mm !important;
+    margin: 0 auto !important;
+  }
+
+  .pdf-page,
+  .pdf-page * {
+    box-sizing: border-box !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    filter: none !important;
+    outline: none !important;
+    --tw-shadow: 0 0 #0000 !important;
+    --tw-shadow-colored: 0 0 #0000 !important;
+    --tw-ring-shadow: 0 0 #0000 !important;
+    --tw-ring-offset-shadow: 0 0 #0000 !important;
   }
 
   .pdf-page-unified {
+    width: 203.9mm !important;
+    min-width: 203.9mm !important;
+    max-width: 203.9mm !important;
     page-break-after: auto !important;
     break-after: auto !important;
     min-height: auto !important;
     display: flex !important;
     flex-direction: column !important;
     gap: 6px !important;
-    padding: 4mm !important;
-    margin: 0 !important;
+    padding: 3.5mm !important;
+    margin: 0 auto !important;
     box-sizing: border-box !important;
+    border: none !important;
+    overflow-x: hidden !important;
   }
 
   .pdf-page:not(.pdf-page-unified) {
-    width: 100% !important;
-    max-width: 210mm !important;
-    min-height: 263mm !important;
+    width: 203.9mm !important;
+    min-width: 203.9mm !important;
+    max-width: 203.9mm !important;
+    min-height: 264mm !important;
     page-break-after: always !important;
     break-after: page !important;
     box-sizing: border-box !important;
     display: flex !important;
     flex-direction: column !important;
     justify-content: flex-start !important;
-    padding: 4mm !important;
+    padding: 3.5mm !important;
     margin: 0 auto !important;
     border: none !important;
-    box-shadow: none !important;
+    overflow-x: hidden !important;
   }
 
   .pdf-page:not(.pdf-page-unified):last-child {
     page-break-after: auto !important;
     break-after: auto !important;
+  }
+
+  .pdf-page > * {
+    max-width: 100% !important;
+    min-width: 0 !important;
   }
 
   .pdf-page > div,
@@ -558,9 +734,26 @@ img[src^="data:image/gif;base64,R0lGODlhAQABAI"] {
 
   table {
     width: 100% !important;
+    min-width: 0 !important;
     border-collapse: collapse !important;
     border-spacing: 0 !important;
     table-layout: fixed !important;
+  }
+
+  table:not(.ppe-tools-table) {
+    border: 1px solid #000000 !important;
+  }
+
+  table:not(.ppe-tools-table) th,
+  table:not(.ppe-tools-table) td {
+    border: 1px solid #000000 !important;
+    box-sizing: border-box !important;
+  }
+
+  div + .overflow-x-auto > table,
+  div + .overflow-x-auto > table > thead > tr:first-child > th,
+  div + .overflow-x-auto > table > tbody:first-child > tr:first-child > td {
+    border-top: 0 !important;
   }
 
   thead {
@@ -571,17 +764,32 @@ img[src^="data:image/gif;base64,R0lGODlhAQABAI"] {
     overflow: visible !important;
   }
 
-  .pdf-page * {
-    box-shadow: none !important;
-    outline: none !important;
-  }
-
-  .border, .border-t, .border-b, .border-l, .border-r, .border-2 {
+  .border, .border-t, .border-b, .border-l, .border-r,
+  .border-2, .border-t-2, .border-b-2, .border-l-2, .border-r-2,
+  .divide-x > :not([hidden]) ~ :not([hidden]),
+  .divide-y > :not([hidden]) ~ :not([hidden]) {
     border-color: #000000 !important;
+    border-style: solid !important;
   }
 
   .border-2 {
     border-width: 1px !important;
+  }
+
+  .border-t-2 {
+    border-top-width: 1px !important;
+  }
+
+  .border-b-2 {
+    border-bottom-width: 1px !important;
+  }
+
+  .border-l-2 {
+    border-left-width: 1px !important;
+  }
+
+  .border-r-2 {
+    border-right-width: 1px !important;
   }
 
   .ppe-tools-table {
@@ -594,6 +802,7 @@ img[src^="data:image/gif;base64,R0lGODlhAQABAI"] {
     border-left: 0 !important;
     border-right: 0 !important;
     border-bottom: 1px solid #000000 !important;
+    box-sizing: border-box !important;
   }
 
   .ppe-tools-table th:first-child,
@@ -637,70 +846,6 @@ img[src^="data:image/gif;base64,R0lGODlhAQABAI"] {
   max-width: 100% !important;
   min-width: 0 !important;
   box-sizing: border-box !important;
-}
-
-/* Eliminar sombras y anillos (ring) que simulan bordes dobles o irregulares en el PDF */
-.pdf-render-desktop .pdf-page *,
-.preview-mode .pdf-page * {
-  box-shadow: none !important;
-  outline: none !important;
-}
-
-/* Unificar grosor de bordes estructurales (1px sólido #000000) y evitar bordes colapsados irregulares */
-.pdf-render-desktop table,
-.preview-mode .pdf-page table {
-  border-collapse: collapse !important;
-  border-spacing: 0 !important;
-}
-
-.pdf-render-desktop .border-2,
-.preview-mode .pdf-page .border-2 {
-  border-width: 1px !important;
-}
-
-.pdf-render-desktop .border-t-2,
-.preview-mode .pdf-page .border-t-2 {
-  border-top-width: 1px !important;
-}
-
-.pdf-render-desktop .border-b-2,
-.preview-mode .pdf-page .border-b-2 {
-  border-bottom-width: 1px !important;
-}
-
-.pdf-render-desktop .border-l-2,
-.preview-mode .pdf-page .border-l-2 {
-  border-left-width: 1px !important;
-}
-
-.pdf-render-desktop .border-r-2,
-.preview-mode .pdf-page .border-r-2 {
-  border-right-width: 1px !important;
-}
-
-/* Sub-tabla de Herramientas dentro de Sección IV: sin bordes externos duplicados contra la columna padre ni la fila superior */
-.pdf-render-desktop .ppe-tools-table,
-.preview-mode .ppe-tools-table {
-  border: 0 !important;
-  border-collapse: collapse !important;
-  border-spacing: 0 !important;
-}
-
-.pdf-render-desktop .ppe-tools-table th,
-.pdf-render-desktop .ppe-tools-table td,
-.preview-mode .ppe-tools-table th,
-.preview-mode .ppe-tools-table td {
-  border-top: 0 !important;
-  border-left: 0 !important;
-  border-right: 0 !important;
-  border-bottom: 1px solid #000000 !important;
-}
-
-.pdf-render-desktop .ppe-tools-table th:first-child,
-.pdf-render-desktop .ppe-tools-table td:first-child,
-.preview-mode .ppe-tools-table th:first-child,
-.preview-mode .ppe-tools-table td:first-child {
-  border-right: 1px solid #000000 !important;
 }
 
 .pdf-render-desktop th,
