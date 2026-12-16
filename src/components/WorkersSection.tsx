@@ -420,25 +420,28 @@ export function WorkersSection({ data, updateData }: WorkersSectionProps) {
         </div>
       )}
 
-      {/* Encabezado Sección estrictamente centrado */}
-      <div className="bg-brand-700 text-white font-bold py-1.5 px-2 text-[11px] uppercase tracking-wider text-center relative border border-black flex items-center justify-center leading-snug">
+      {/* Encabezado Sección estrictamente centrado (sin border-b para no duplicar el borde superior de la tabla) */}
+      <div className="bg-brand-700 text-white font-bold py-1.5 px-2 text-[11px] uppercase tracking-wider text-center relative border-t border-l border-r border-black flex items-center justify-center leading-snug">
         <span>II. REGISTRO DE TRABAJADORES AUTORIZADOS</span>
       </div>
 
-      {/* Tabla con anchos porcentuales estrictos y scroll horizontal en móviles */}
+      {/* Tabla con anchos porcentuales estrictos, table-layout fixed y altura de filas auto */}
       <div className="w-full overflow-x-auto">
-        <table className="w-full border-collapse border-l border-r border-black min-w-[560px] md:min-w-0" style={{ tableLayout: 'fixed', borderSpacing: 0 }}>
+        <table
+          className="workers-table w-full min-w-[560px] md:min-w-0"
+          style={{ tableLayout: 'fixed', borderCollapse: 'collapse', borderSpacing: 0 }}
+        >
           <thead>
-            <tr className="bg-brand-100/90 text-black text-center font-bold text-[10px]">
-              <th className="border-b border-l border-r border-black p-1.5 text-center align-middle" style={{ width: '5%' }}>No.</th>
-              <th className="border-b border-r border-black p-1.5 text-center align-middle" style={{ width: '34%' }}>Nombre Completo</th>
-              <th className="border-b border-r border-black p-1.5 text-center align-middle" style={{ width: '8%' }}>Tipo Doc</th>
-              <th className="border-b border-r border-black p-1.5 text-center align-middle" style={{ width: '17%' }}>No. Documento</th>
-              <th className="border-b border-r border-black p-1 text-center align-middle" style={{ width: '4%' }} title="Examen Médico Ocupacional">EM</th>
-              <th className="border-b border-r border-black p-1 text-center align-middle" style={{ width: '4%' }} title="Seguridad Social Vigente">SS</th>
-              <th className="border-b border-r border-black p-1 text-center align-middle" style={{ width: '4%' }} title="Certificado de Alturas Vigente">CA</th>
-              <th className="border-b border-r border-black p-1 text-center align-middle" style={{ width: '4%' }} title="Persona Autorizada">PA</th>
-              <th className="border-b border-r border-black p-1.5 text-center align-middle" style={{ width: '20%' }}>Firma del Trabajador</th>
+            <tr className="bg-brand-100/90 text-black text-center font-bold text-[10px]" style={{ height: 'auto' }}>
+              <th className="p-1.5 text-center align-middle" style={{ width: '5%', border: '1px solid #000000' }}>No.</th>
+              <th className="p-1.5 text-center align-middle" style={{ width: '34%', border: '1px solid #000000' }}>Nombre Completo</th>
+              <th className="p-1.5 text-center align-middle" style={{ width: '8%', border: '1px solid #000000' }}>Tipo Doc</th>
+              <th className="p-1.5 text-center align-middle" style={{ width: '17%', border: '1px solid #000000' }}>No. Documento</th>
+              <th className="p-1 text-center align-middle" style={{ width: '4%', border: '1px solid #000000' }} title="Examen Médico Ocupacional">EM</th>
+              <th className="p-1 text-center align-middle" style={{ width: '4%', border: '1px solid #000000' }} title="Seguridad Social Vigente">SS</th>
+              <th className="p-1 text-center align-middle" style={{ width: '4%', border: '1px solid #000000' }} title="Certificado de Alturas Vigente">CA</th>
+              <th className="p-1 text-center align-middle" style={{ width: '4%', border: '1px solid #000000' }} title="Persona Autorizada">PA</th>
+              <th className="p-1.5 text-center align-middle" style={{ width: '20%', border: '1px solid #000000' }}>Firma del Trabajador</th>
             </tr>
           </thead>
           <tbody className="text-[10px]">
@@ -453,18 +456,18 @@ export function WorkersSection({ data, updateData }: WorkersSectionProps) {
                   <tr
                     key={`empty-w-${index}`}
                     data-worker-empty={hideInReport ? 'true' : undefined}
-                    className={`min-h-[30px] ${hideInReport ? 'print:hidden' : ''}`}
-                    style={{ height: '30px' }}
+                    className={hideInReport ? 'print:hidden' : undefined}
+                    style={{ height: 'auto' }}
                   >
-                    <td className="border-b border-l border-r border-black p-1 text-center font-bold bg-slate-50 text-slate-400 align-middle">{index + 1}</td>
-                    <td className="border-b border-r border-black p-1 text-slate-300">&nbsp;</td>
-                    <td className="border-b border-r border-black p-1 text-center text-slate-300">&nbsp;</td>
-                    <td className="border-b border-r border-black p-1 text-center text-slate-300">&nbsp;</td>
-                    <td className="border-b border-r border-black p-1 text-center bg-white">&nbsp;</td>
-                    <td className="border-b border-r border-black p-1 text-center bg-white">&nbsp;</td>
-                    <td className="border-b border-r border-black p-1 text-center bg-white">&nbsp;</td>
-                    <td className="border-b border-r border-black p-1 text-center bg-white">&nbsp;</td>
-                    <td className="border-b border-r border-black p-1 text-center bg-white">&nbsp;</td>
+                    <td className="p-1.5 text-center font-bold bg-slate-50 text-slate-400 align-middle" style={{ border: '1px solid #000000' }}>{index + 1}</td>
+                    <td className="p-1.5 text-slate-300 align-middle" style={{ border: '1px solid #000000' }}>&nbsp;</td>
+                    <td className="p-1.5 text-center text-slate-300 align-middle" style={{ border: '1px solid #000000' }}>&nbsp;</td>
+                    <td className="p-1.5 text-center text-slate-300 align-middle" style={{ border: '1px solid #000000' }}>&nbsp;</td>
+                    <td className="p-1.5 text-center bg-white align-middle" style={{ border: '1px solid #000000' }}>&nbsp;</td>
+                    <td className="p-1.5 text-center bg-white align-middle" style={{ border: '1px solid #000000' }}>&nbsp;</td>
+                    <td className="p-1.5 text-center bg-white align-middle" style={{ border: '1px solid #000000' }}>&nbsp;</td>
+                    <td className="p-1.5 text-center bg-white align-middle" style={{ border: '1px solid #000000' }}>&nbsp;</td>
+                    <td className="p-1.5 text-center bg-white align-middle" style={{ border: '1px solid #000000' }}>&nbsp;</td>
                   </tr>
                 );
               }
@@ -473,9 +476,13 @@ export function WorkersSection({ data, updateData }: WorkersSectionProps) {
                 <tr
                   key={worker.id}
                   data-worker-empty={hideInReport ? 'true' : undefined}
-                  className={`min-h-[30px] hover:bg-slate-50/70 transition-colors ${hideInReport ? 'print:hidden' : ''}`}
+                  className={`hover:bg-slate-50/70 transition-colors ${hideInReport ? 'print:hidden' : ''}`}
+                  style={{ height: 'auto' }}
                 >
-                  <td className="border-b border-l border-r border-black p-1 text-center font-bold bg-slate-50 text-black align-middle">
+                  <td
+                    className="p-1.5 text-center font-bold bg-slate-50 text-black align-middle leading-snug"
+                    style={{ border: '1px solid #000000' }}
+                  >
                     {registered ? (
                       <>
                         <span className="print:hidden">{index + 1}</span>
@@ -486,7 +493,8 @@ export function WorkersSection({ data, updateData }: WorkersSectionProps) {
                     )}
                   </td>
                   <td
-                    className="border-b border-r border-black px-2 py-1 text-center align-middle cursor-pointer"
+                    className="px-2 py-1.5 text-center align-middle cursor-pointer"
+                    style={{ border: '1px solid #000000' }}
                     onClick={() => openWorkerModal(worker)}
                     title="Click para editar datos del trabajador"
                   >
@@ -495,13 +503,15 @@ export function WorkersSection({ data, updateData }: WorkersSectionProps) {
                     </div>
                   </td>
                   <td
-                    className="border-b border-r border-black p-1 text-center font-bold text-black align-middle cursor-pointer leading-snug"
+                    className="p-1.5 text-center font-bold text-black align-middle cursor-pointer leading-snug"
+                    style={{ border: '1px solid #000000' }}
                     onClick={() => openWorkerModal(worker)}
                   >
                     {worker.docType || 'CC'}
                   </td>
                   <td
-                    className="border-b border-r border-black px-1.5 py-1 text-center tabular-nums font-bold text-black align-middle cursor-pointer leading-snug break-words"
+                    className="px-1.5 py-1.5 text-center tabular-nums font-bold text-black align-middle cursor-pointer leading-snug break-words"
+                    style={{ border: '1px solid #000000' }}
                     onClick={() => openWorkerModal(worker)}
                   >
                     {worker.docNumber || <span className="text-slate-400">---</span>}
@@ -509,7 +519,8 @@ export function WorkersSection({ data, updateData }: WorkersSectionProps) {
 
                   {/* Casilla EM */}
                   <td
-                    className="border-b border-r border-black p-0.5 text-center align-middle cursor-pointer hover:bg-slate-100"
+                    className="p-1 text-center align-middle cursor-pointer hover:bg-slate-100"
+                    style={{ border: '1px solid #000000' }}
                     onClick={() => handleWorkerChange(worker.id, 'em', !worker.em)}
                     title="Examen Médico Ocupacional"
                   >
@@ -524,7 +535,8 @@ export function WorkersSection({ data, updateData }: WorkersSectionProps) {
 
                   {/* Casilla SS */}
                   <td
-                    className="border-b border-r border-black p-0.5 text-center align-middle cursor-pointer hover:bg-slate-100"
+                    className="p-1 text-center align-middle cursor-pointer hover:bg-slate-100"
+                    style={{ border: '1px solid #000000' }}
                     onClick={() => handleWorkerChange(worker.id, 'ss', !worker.ss)}
                     title="Seguridad Social Vigente"
                   >
@@ -539,7 +551,8 @@ export function WorkersSection({ data, updateData }: WorkersSectionProps) {
 
                   {/* Casilla CA */}
                   <td
-                    className="border-b border-r border-black p-0.5 text-center align-middle cursor-pointer hover:bg-slate-100"
+                    className="p-1 text-center align-middle cursor-pointer hover:bg-slate-100"
+                    style={{ border: '1px solid #000000' }}
                     onClick={() => handleWorkerChange(worker.id, 'ca', !worker.ca)}
                     title="Certificado de Alturas Vigente"
                   >
@@ -554,7 +567,8 @@ export function WorkersSection({ data, updateData }: WorkersSectionProps) {
 
                   {/* Casilla PA */}
                   <td
-                    className="border-b border-r border-black p-0.5 text-center align-middle cursor-pointer hover:bg-slate-100"
+                    className="p-1 text-center align-middle cursor-pointer hover:bg-slate-100"
+                    style={{ border: '1px solid #000000' }}
                     onClick={() => handleWorkerChange(worker.id, 'pa', !worker.pa)}
                     title="Persona Autorizada"
                   >
@@ -569,7 +583,8 @@ export function WorkersSection({ data, updateData }: WorkersSectionProps) {
 
                   {/* Firma del Trabajador */}
                   <td
-                    className="border-b border-r border-black p-0.5 text-center align-middle bg-white cursor-pointer"
+                    className="p-1 text-center align-middle bg-white cursor-pointer"
+                    style={{ border: '1px solid #000000' }}
                     onClick={() => openWorkerModal(worker)}
                     title="Click para firmar"
                   >
@@ -622,72 +637,104 @@ export function WorkersSection({ data, updateData }: WorkersSectionProps) {
         </div>
       </div>
 
-      {/* Ayudante de Seguridad (Tabla estructurada con Bordes 100% Cerrados sin doble línea superior) */}
-      <div className="bg-white flex flex-col sm:flex-row print:flex-row text-[9.5px] sm:text-[10px] items-stretch border-l border-r border-b border-black avoid-break">
-        <div className="flex border-b sm:border-b-0 print:border-b-0 border-r-0 sm:border-r print:border-r border-black">
-          <div className="w-36 sm:w-32 px-1.5 py-1 font-bold border-r border-black bg-brand-100/90 text-black uppercase flex items-center justify-center text-center shrink-0 leading-snug">
-            Ayudante de Seguridad
-          </div>
-          <div className="flex-1 sm:w-24 flex text-[9.5px] font-bold">
-            <div
-              className={`flex-1 flex items-center justify-center gap-1 p-1 cursor-pointer select-none border-r border-black ${data.safetyHelper.required === 'SI' ? 'bg-emerald-100 font-black text-emerald-950' : 'hover:bg-slate-50 text-slate-800'}`}
-              onClick={() => handleHelperChange('required', 'SI')}
-            >
-              <span>SI</span>
-              <div className={`w-3.5 h-3.5 border border-black flex items-center justify-center ${data.safetyHelper.required === 'SI' ? 'bg-emerald-700 text-white' : 'bg-white'}`}>
-                {data.safetyHelper.required === 'SI' && (
-                  <svg viewBox="0 0 12 12" className="w-2.5 h-2.5 block" aria-hidden="true">
-                    <path d="M2.5 2.5L9.5 9.5M9.5 2.5L2.5 9.5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
-                  </svg>
-                )}
-              </div>
-            </div>
-            <div
-              className={`flex-1 flex items-center justify-center gap-1 p-1 cursor-pointer select-none ${data.safetyHelper.required === 'N.A' ? 'bg-slate-200 font-black text-black' : 'hover:bg-slate-50 text-slate-800'}`}
-              onClick={() => handleHelperChange('required', 'N.A')}
-            >
-              <span>N.A</span>
-              <div className={`w-3.5 h-3.5 border border-black flex items-center justify-center ${data.safetyHelper.required === 'N.A' ? 'bg-slate-700 text-white' : 'bg-white'}`}>
-                {data.safetyHelper.required === 'N.A' && (
-                  <svg viewBox="0 0 12 12" className="w-2.5 h-2.5 block" aria-hidden="true">
-                    <path d="M2.5 2.5L9.5 9.5M9.5 2.5L2.5 9.5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
-                  </svg>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-        <div
-          className={`flex-1 flex flex-col sm:flex-row print:flex-row items-stretch cursor-pointer ${data.safetyHelper.required !== 'N.A' ? 'hover:bg-slate-50' : 'opacity-60'}`}
-          onClick={openHelperModal}
+      {/* Ayudante de Seguridad en Tabla HTML fija con bordes 1px solid #000000 y filas auto */}
+      <div className="w-full overflow-x-auto avoid-break">
+        <table
+          className="safety-helper-table w-full min-w-[560px] md:min-w-0 bg-white text-[9.5px] sm:text-[10px]"
+          style={{ tableLayout: 'fixed', borderCollapse: 'collapse', borderSpacing: 0 }}
         >
-          <div className="flex flex-1 border-b sm:border-b-0 print:border-b-0 border-r-0 sm:border-r print:border-r border-black">
-            <div className="w-16 px-1.5 py-1 font-semibold border-r border-black bg-brand-50/70 text-black flex items-center justify-center text-center shrink-0">
-              Nombre
-            </div>
-            <div className="flex-1 px-2 py-1 flex items-center justify-center text-center text-[10px] font-semibold text-black leading-snug">
-              {data.safetyHelper.name || (data.safetyHelper.required !== 'N.A' ? <span className="text-slate-400 italic font-normal print:hidden">Click para registrar...</span> : '---')}
-            </div>
-          </div>
-          <div className="flex flex-1 items-stretch">
-            <div className="w-16 px-1.5 py-1 font-semibold border-r border-black bg-brand-50/70 text-black flex items-center justify-center text-center shrink-0">
-              Firma
-            </div>
-            <div className="flex-1 p-1 flex items-center justify-center min-h-[28px]">
-              {data.safetyHelper.required !== 'N.A' && (
-                data.safetyHelper.signature ? (
-                  <img
-                    src={data.safetyHelper.signature}
-                    alt="Firma Ayudante"
-                    style={{ maxHeight: '25px', maxWidth: '100px', objectFit: 'contain', margin: '0 auto', display: 'block' }}
-                  />
-                ) : (
-                  <span className="text-[9px] text-slate-400 italic print:hidden">Firmar</span>
-                )
-              )}
-            </div>
-          </div>
-        </div>
+          <colgroup>
+            <col style={{ width: '15%' }} />
+            <col style={{ width: '6%' }} />
+            <col style={{ width: '6%' }} />
+            <col style={{ width: '7%' }} />
+            <col style={{ width: '30%' }} />
+            <col style={{ width: '7%' }} />
+            <col style={{ width: '29%' }} />
+          </colgroup>
+          <tbody>
+            <tr style={{ height: 'auto' }}>
+              <td
+                className="px-1.5 py-1.5 font-bold bg-brand-100/90 text-black uppercase text-center align-middle leading-snug"
+                style={{ border: '1px solid #000000' }}
+              >
+                Ayudante de Seguridad
+              </td>
+              <td
+                className={`p-1 text-center align-middle cursor-pointer select-none font-bold text-[9.5px] ${data.safetyHelper.required === 'SI' ? 'bg-emerald-100 font-black text-emerald-950' : 'hover:bg-slate-50 text-slate-800'}`}
+                style={{ border: '1px solid #000000' }}
+                onClick={() => handleHelperChange('required', 'SI')}
+              >
+                <div className="flex items-center justify-center gap-1">
+                  <span>SI</span>
+                  <div className={`w-3.5 h-3.5 border border-black flex items-center justify-center ${data.safetyHelper.required === 'SI' ? 'bg-emerald-700 text-white' : 'bg-white'}`}>
+                    {data.safetyHelper.required === 'SI' && (
+                      <svg viewBox="0 0 12 12" className="w-2.5 h-2.5 block" aria-hidden="true">
+                        <path d="M2.5 2.5L9.5 9.5M9.5 2.5L2.5 9.5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+                      </svg>
+                    )}
+                  </div>
+                </div>
+              </td>
+              <td
+                className={`p-1 text-center align-middle cursor-pointer select-none font-bold text-[9.5px] ${data.safetyHelper.required === 'N.A' ? 'bg-slate-200 font-black text-black' : 'hover:bg-slate-50 text-slate-800'}`}
+                style={{ border: '1px solid #000000' }}
+                onClick={() => handleHelperChange('required', 'N.A')}
+              >
+                <div className="flex items-center justify-center gap-1">
+                  <span>N.A</span>
+                  <div className={`w-3.5 h-3.5 border border-black flex items-center justify-center ${data.safetyHelper.required === 'N.A' ? 'bg-slate-700 text-white' : 'bg-white'}`}>
+                    {data.safetyHelper.required === 'N.A' && (
+                      <svg viewBox="0 0 12 12" className="w-2.5 h-2.5 block" aria-hidden="true">
+                        <path d="M2.5 2.5L9.5 9.5M9.5 2.5L2.5 9.5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+                      </svg>
+                    )}
+                  </div>
+                </div>
+              </td>
+              <td
+                className={`px-1.5 py-1.5 font-semibold bg-brand-50/70 text-black text-center align-middle leading-snug cursor-pointer ${data.safetyHelper.required === 'N.A' ? 'opacity-60' : ''}`}
+                style={{ border: '1px solid #000000' }}
+                onClick={openHelperModal}
+              >
+                Nombre
+              </td>
+              <td
+                className={`px-2 py-1.5 text-center align-middle text-[10px] font-semibold text-black leading-snug break-words cursor-pointer ${data.safetyHelper.required !== 'N.A' ? 'hover:bg-slate-50' : 'opacity-60'}`}
+                style={{ border: '1px solid #000000' }}
+                onClick={openHelperModal}
+              >
+                {data.safetyHelper.name || (data.safetyHelper.required !== 'N.A' ? <span className="text-slate-400 italic font-normal print:hidden">Click para registrar...</span> : '---')}
+              </td>
+              <td
+                className={`px-1.5 py-1.5 font-semibold bg-brand-50/70 text-black text-center align-middle leading-snug cursor-pointer ${data.safetyHelper.required === 'N.A' ? 'opacity-60' : ''}`}
+                style={{ border: '1px solid #000000' }}
+                onClick={openHelperModal}
+              >
+                Firma
+              </td>
+              <td
+                className={`p-1 text-center align-middle bg-white cursor-pointer ${data.safetyHelper.required !== 'N.A' ? 'hover:bg-slate-50' : 'opacity-60'}`}
+                style={{ border: '1px solid #000000' }}
+                onClick={openHelperModal}
+              >
+                <div className="flex items-center justify-center min-h-[28px]">
+                  {data.safetyHelper.required !== 'N.A' && (
+                    data.safetyHelper.signature ? (
+                      <img
+                        src={data.safetyHelper.signature}
+                        alt="Firma Ayudante"
+                        style={{ maxHeight: '25px', maxWidth: '100px', objectFit: 'contain', margin: '0 auto', display: 'block' }}
+                      />
+                    ) : (
+                      <span className="text-[9px] text-slate-400 italic print:hidden">Firmar</span>
+                    )
+                  )}
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </div>
 
       {/* Descripción de la Actividad a Realizar */}

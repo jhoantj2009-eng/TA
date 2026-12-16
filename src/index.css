@@ -542,16 +542,45 @@ img[src^="data:image/gif;base64,R0lGODlhAQABAI"] {
 }
 
 /* Evitar doble costura horizontal cuando una tabla va pegada debajo de un encabezado o caja de criterios */
-.pdf-render-desktop .pdf-page div + .overflow-x-auto > table,
-.preview-mode .pdf-page div + .overflow-x-auto > table {
+.pdf-render-desktop .pdf-page div + .overflow-x-auto > table:not(.workers-table):not(.safety-helper-table),
+.preview-mode .pdf-page div + .overflow-x-auto > table:not(.workers-table):not(.safety-helper-table) {
   border-top: 0 !important;
 }
 
-.pdf-render-desktop .pdf-page div + .overflow-x-auto > table > thead > tr:first-child > th,
-.pdf-render-desktop .pdf-page div + .overflow-x-auto > table > tbody:first-child > tr:first-child > td,
-.preview-mode .pdf-page div + .overflow-x-auto > table > thead > tr:first-child > th,
-.preview-mode .pdf-page div + .overflow-x-auto > table > tbody:first-child > tr:first-child > td {
+.pdf-render-desktop .pdf-page div + .overflow-x-auto > table:not(.workers-table):not(.safety-helper-table) > thead > tr:first-child > th,
+.pdf-render-desktop .pdf-page div + .overflow-x-auto > table:not(.workers-table):not(.safety-helper-table) > tbody:first-child > tr:first-child > td,
+.preview-mode .pdf-page div + .overflow-x-auto > table:not(.workers-table):not(.safety-helper-table) > thead > tr:first-child > th,
+.preview-mode .pdf-page div + .overflow-x-auto > table:not(.workers-table):not(.safety-helper-table) > tbody:first-child > tr:first-child > td {
   border-top: 0 !important;
+}
+
+/* Tablas de Trabajadores y Ayudante de Seguridad: border 1px solid #000000 en td/th, table-layout fixed y altura de filas auto */
+.workers-table,
+.safety-helper-table {
+  width: 100% !important;
+  table-layout: fixed !important;
+  border-collapse: collapse !important;
+  border-spacing: 0 !important;
+}
+
+.workers-table tr,
+.safety-helper-table tr {
+  height: auto !important;
+}
+
+.workers-table th,
+.workers-table td,
+.safety-helper-table th,
+.safety-helper-table td {
+  border: 1px solid #000000 !important;
+  box-sizing: border-box !important;
+  height: auto !important;
+  line-height: 1.25 !important;
+}
+
+.preview-mode .safety-helper-table,
+.pdf-render-desktop .safety-helper-table {
+  margin-top: -1px !important;
 }
 
 .pdf-render-desktop .pdf-page .border,
@@ -750,10 +779,37 @@ img[src^="data:image/gif;base64,R0lGODlhAQABAI"] {
     box-sizing: border-box !important;
   }
 
-  div + .overflow-x-auto > table,
-  div + .overflow-x-auto > table > thead > tr:first-child > th,
-  div + .overflow-x-auto > table > tbody:first-child > tr:first-child > td {
+  div + .overflow-x-auto > table:not(.workers-table):not(.safety-helper-table),
+  div + .overflow-x-auto > table:not(.workers-table):not(.safety-helper-table) > thead > tr:first-child > th,
+  div + .overflow-x-auto > table:not(.workers-table):not(.safety-helper-table) > tbody:first-child > tr:first-child > td {
     border-top: 0 !important;
+  }
+
+  .workers-table,
+  .safety-helper-table {
+    width: 100% !important;
+    table-layout: fixed !important;
+    border-collapse: collapse !important;
+    border-spacing: 0 !important;
+  }
+
+  .workers-table tr,
+  .safety-helper-table tr {
+    height: auto !important;
+  }
+
+  .workers-table th,
+  .workers-table td,
+  .safety-helper-table th,
+  .safety-helper-table td {
+    border: 1px solid #000000 !important;
+    box-sizing: border-box !important;
+    height: auto !important;
+    line-height: 1.25 !important;
+  }
+
+  .safety-helper-table {
+    margin-top: -1px !important;
   }
 
   thead {
